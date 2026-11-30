@@ -1129,7 +1129,7 @@ body.light pre.rep { background: #f2f4f8; }
       <!-- Почасовой график радиации -->
       <div style="margin-top:20px">
         <h2>Радиация по часам, Вт/м²</h2>
-        <svg class="pw" id="wx_svg" style="height:180px"></svg>
+        <svg class="pw" id="wx_svg" style="height:180px;width:100%" width="100%" viewBox="0 0 600 180"></svg>
         <div id="wx_tip" class="sub" style="margin-top:8px">нажмите на столбик</div>
       </div>
 
@@ -1515,8 +1515,13 @@ function setTab(t) {
   if (t === "batt") { setTimeout(paceLoad, 0); setTimeout(bsLoad, 0); }
   if (t === "sys") setTimeout(dpLoad, 0);
   if (t === "tg") setTimeout(smLoad, 0);
-  if (t === "wx") { wxLoad(); wxAutoRefresh(); }
+  if (t === "wx") { wxLoad(); setTimeout(wxRedrawIfVisible, 100); wxAutoRefresh(); }
   window.scrollTo(0, 0);
+}
+// Перерисовка графиков при показе вкладки — SVG получает размеры асинхронно
+function wxRedrawIfVisible() {
+  var el = $("tab_wx");
+  if (el && !el.classList.contains("hidden")) wxHourlyDraw();
 }
 function showSettings(t) { onSettings = true;  onStats = false; paint(); setTab(t || setTabNow); }
 function showStats()    { onSettings = false; onStats = true;  paint(); stLoad(); }
@@ -2686,86 +2691,85 @@ function wxLoad() {
 }
 function wxHourlyDraw() {
   get("/api/weather/hourly", function (r) {
-    if (!r || !r.h || r.h.length < 48) return;
+    if (!r || !r.h || r.h.length < 48) {
+      $("wx_tip").innerHTML = "нет данных радиации";
+      return;
+    }
     var data = r.h; // 48 значений: [0..23] сегодня, [24..47] завтра
     var svg = $("wx_svg");
-    if (!svg) return;
-    svg.innerHTML = "";
-    var W = svg.clientWidth || 600, H = 180;
-    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    if (!svg) {
+      $("wx_tip").innerHTML = "SVG элемент не найден";
+      return;
+    }
+    // Фиксированная ширина — элемент может быть скрыт
+    var W = 600, H = 180;
 
     var maxVal = 0;
     for (var i = 0; i < 48; i++) if (data[i] > maxVal) maxVal = data[i];
     if (maxVal <= 0) maxVal = 100;
 
-    var barW = W / 48 - 2;
     var padT = 20, padB = 25;
     var chartH = H - padT - padB;
 
-    // Горизонтальные линии
-    for (var p = 0; p <= 4; p++) {
-      var y = padT + chartH * (1 - p / 4);
-      var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      line.setAttribute("x1", 0); line.setAttribute("x2", W);
-      line.setAttribute("y1", y); line.setAttribute("y2", y);
-      line.setAttribute("stroke", "#262c38"); line.setAttribute("stroke-width", "1");
-      svg.appendChild(line);
+    var html = '';
 
-      var txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
-      txt.setAttribute("x", 4); txt.setAttribute("y", y - 3);
-      txt.setAttribute("fill", "#8a93a5"); txt.setAttribute("font-size", "10");
-      txt.textContent = Math.round(maxVal * p / 4);
-      svg.appendChild(txt);
-    }
-
-    // Столбики
+    // Столбики — РИСОВАТЬ ПЕРВЫМИ (линии сетки будут поверх)
     for (var i = 0; i < 48; i++) {
       var val = data[i];
       var barH = val > 0 ? (val / maxVal) * chartH : 0;
-      var x = i * (W / 48) + 1;
-      var y = padT + chartH - barH;
-
-      var rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-      rect.setAttribute("x", x); rect.setAttribute("y", y);
-      rect.setAttribute("width", barW); rect.setAttribute("height", barH);
-      rect.setAttribute("fill", i < 24 ? "#c98222" : "#5794e4");
-      rect.setAttribute("rx", "2");
-      rect.style.cursor = "pointer";
-      rect.addEventListener("mouseenter", function (idx, el) {
-        return function () {
-          var v = data[idx];
-          $("wx_tip").innerHTML = (idx < 24 ? "Сегодня" : "Завтра") + " " + (idx % 24) + ":00 — " + v + " Вт/м²";
-          el.setAttribute("fill", "#f0a83c");
-        };
-      }(i, rect));
-      rect.addEventListener("mouseleave", function (idx, el) {
-        return function () {
-          $("wx_tip").innerHTML = "нажмите на столбик";
-          el.setAttribute("fill", idx < 24 ? "#c98222" : "#5794e4");
-        };
-      }(i, rect));
-      svg.appendChild(rect);
-
-      // Метки часов через 6 часов
-      if (i % 6 === 0) {
-        var txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
-        txt.setAttribute("x", x + barW / 2);
-        txt.setAttribute("y", H - 5);
-        txt.setAttribute("fill", "#8a93a5");
-        txt.setAttribute("font-size", "10");
-        txt.setAttribute("text-anchor", "middle");
-        txt.textContent = (idx < 24 ? idx : idx - 24) + ":00";
-        svg.appendChild(txt);
-      }
+      var bx = i * (W / 48) + 1;
+      var by = padT + chartH - barH;
+      var bw = W / 48 - 2;
+      var fill = i < 24 ? '#c98222' : '#5794e4';
+      html += '<rect class="wx_bar" data-i="' + i + '" x="' + bx + '" y="' + by +
+              '" width="' + bw + '" height="' + barH + '" fill="' + fill + '" rx="2" ' +
+              'style="cursor:pointer"/>';
     }
 
-    // Легенда
-    var leg = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    leg.setAttribute("x", W - 10); leg.setAttribute("y", 14);
-    leg.setAttribute("fill", "#c98222"); leg.setAttribute("font-size", "10");
-    leg.setAttribute("text-anchor", "end");
-    leg.textContent = "■ сегодня  ■ завтра";
-    svg.appendChild(leg);
+    // Горизонтальные линии и метки — поверх столбиков
+    for (var p = 4; p >= 0; p--) {
+      var y = padT + chartH * (1 - p / 4);
+      html += '<line x1="0" y1="' + y + '" x2="' + W + '" y2="' + y + '" stroke="#262c38" stroke-width="1"/>';
+      html += '<text x="4" y="' + (y - 3) + '" fill="#8a93a5" font-size="10">' + Math.round(maxVal * p / 4) + '</text>';
+    }
+
+    // Метки часов через 6 часов
+    for (var i = 0; i < 48; i += 6) {
+      var val = data[i];
+      var barH = val > 0 ? (val / maxVal) * chartH : 0;
+      var bx = i * (W / 48) + 1;
+      var bw = W / 48 - 2;
+      var hx = bx + bw / 2;
+      var hr = i < 24 ? i : i - 24;
+      html += '<text x="' + hx + '" y="' + (H - 5) + '" fill="#8a93a5" font-size="10" text-anchor="middle">' + hr + ':00</text>';
+    }
+
+    // Легенда — каждый маркер своим цветом
+    html += '<text x="' + (W - 110) + '" y="14" fill="#c98222" font-size="10" text-anchor="end">■ сегодня</text>';
+    html += '<text x="' + (W - 10)  + '" y="14" fill="#5794e4" font-size="10" text-anchor="end">■ завтра</text>';
+
+    svg.innerHTML = html;
+
+    // Обработчики hover — отдельно, после вставки в DOM
+    var bars = svg.querySelectorAll('.wx_bar');
+    for (var b = 0; b < bars.length; b++) {
+      (function (el, idx) {
+        var origFill = idx < 24 ? '#c98222' : '#5794e4';
+        el.addEventListener('mouseenter', function () {
+          el.setAttribute('fill', '#f0a83c');
+          var v = data[idx];
+          $("wx_tip").innerHTML = (idx < 24 ? "Сегодня" : "Завтра") + " " + (idx % 24) + ":00 — " + v + " Вт/м²";
+        });
+        el.addEventListener('mouseleave', function () {
+          el.setAttribute('fill', origFill);
+          $("wx_tip").innerHTML = "нажмите на столбик";
+        });
+      }(bars[b], b));
+    }
+
+    $("wx_tip").innerHTML = "график построен";
+  }, function () {
+    $("wx_tip").innerHTML = "ошибка загрузки данных";
   });
 }
 // Единая кнопка «Сохранить всё» внизу страницы. Пароль — из единственного поля #pass.
