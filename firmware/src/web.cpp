@@ -224,6 +224,13 @@ void webStart() {
         server.send(200, "application/json; charset=utf-8", jsonState());
     });
 
+    // Почасовая радиация для страницы «Погода»: 48 значений [0..23] сегодня, [24..47] завтра
+    server.on("/api/weather/hourly", HTTP_GET, []() {
+        server.sendHeader("Cache-Control", "no-store");
+        server.send(200, "application/json; charset=utf-8",
+                    String("{\"h\":" + weatherHourlyJson() + "}"));
+    });
+
     server.on("/api/ble/release", HTTP_GET, []() {
         if (denied()) return;
         uint32_t m = server.hasArg("min") ? server.arg("min").toInt() : 10;

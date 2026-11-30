@@ -29,6 +29,7 @@ int    weatherNowRad();          // радиация в этот час по п�
 float  weatherPvKwh(int8_t day); // прогноз выработки: 0 — сегодня, 1 — завтра; −1 — неизвестно
 String weatherJson();            // для /api/state
 String weatherText();            // для бота: прогноз и автоматика
+String weatherHourlyJson();      // для страницы «Погода»: 48 почасовых значений
 bool   weatherChargeActive();    // ночная зарядка сейчас держит CHP = PNG
 bool   weatherCloudActive();     // облачность сейчас держит OPP = PBG
 String cloudJson();              // для страницы: настройки и текущее состояние

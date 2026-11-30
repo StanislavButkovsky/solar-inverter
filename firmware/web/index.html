@@ -741,7 +741,8 @@ body.light pre.rep { background: #f2f4f8; }
             onclick="setTab('batt')" id="tb_batt">Батарея</button><button
             onclick="setTab('net')"  id="tb_net">Сеть</button><button
             onclick="setTab('tg')"   id="tb_tg">Бот</button><button
-            onclick="setTab('sys')"  id="tb_sys">Модуль</button>
+            onclick="setTab('sys')"  id="tb_sys">Модуль</button><button
+            onclick="setTab('wx')"   id="tb_wx">Погода</button>
   </div>
 
   <div class="row" data-tab="net">
@@ -1100,6 +1101,52 @@ body.light pre.rep { background: #f2f4f8; }
     </div></div>
   </div>
 
+  <!-- ============================ ПОГОДА ============================ -->
+  <div class="row hidden" id="tab_wx">
+    <div class="col c1"><div class="card">
+      <h2>Погода <span id="wx_chip" class="chip gray">—</span></h2>
+      <div class="sub" id="wx_up" style="margin-bottom:12px">—</div>
+
+      <!-- Ключевые показатели -->
+      <div class="row">
+        <div class="col c4"><div class="tile">
+          <div class="k">Сегодня</div>
+          <div class="v" id="wx_pv0">—</div>
+          <div class="sub" id="wx_rad0">—</div>
+        </div></div>
+        <div class="col c4"><div class="tile">
+          <div class="k">Завтра</div>
+          <div class="v" id="wx_pv1">—</div>
+          <div class="sub" id="wx_rad1">—</div>
+        </div></div>
+        <div class="col c4"><div class="tile">
+          <div class="k">Сейчас</div>
+          <div class="v" id="wx_now">—</div>
+          <div class="sub" id="wx_k">—</div>
+        </div></div>
+      </div>
+
+      <!-- Почасовой график радиации -->
+      <div style="margin-top:20px">
+        <h2>Радиация по часам, Вт/м²</h2>
+        <svg class="pw" id="wx_svg" style="height:180px"></svg>
+        <div id="wx_tip" class="sub" style="margin-top:8px">нажмите на столбик</div>
+      </div>
+
+      <!-- Ночная зарядка -->
+      <div style="margin-top:20px">
+        <h2>Ночная зарядка</h2>
+        <div id="wx_auto" class="sub">—</div>
+      </div>
+
+      <!-- Облачность -->
+      <div style="margin-top:16px">
+        <h2>Облачность</h2>
+        <div id="wx_cloud" class="sub">—</div>
+      </div>
+    </div></div>
+  </div>
+
   <div class="row" data-tab="tg">
     <div class="col c1"><div class="card">
       <h2>Уведомления</h2>
@@ -1453,7 +1500,7 @@ function get(url, cb, onFail) {
 
 /* ----------------------------------------- переключение экранов */
 var onSettings = false, onStats = false;
-var TABS = ["inv", "auto", "batt", "net", "tg", "sys"], setTabNow = "inv";
+var TABS = ["inv", "auto", "batt", "net", "tg", "sys", "wx"], setTabNow = "inv";
 try { var tsv = localStorage.getItem("settab"); if (TABS.indexOf(tsv) >= 0) setTabNow = tsv; } catch (e) { }
 function setTab(t) {
   if (TABS.indexOf(t) < 0) t = "inv";
@@ -1468,6 +1515,7 @@ function setTab(t) {
   if (t === "batt") { setTimeout(paceLoad, 0); setTimeout(bsLoad, 0); }
   if (t === "sys") setTimeout(dpLoad, 0);
   if (t === "tg") setTimeout(smLoad, 0);
+  if (t === "wx") { wxLoad(); wxAutoRefresh(); }
   window.scrollTo(0, 0);
 }
 function showSettings(t) { onSettings = true;  onStats = false; paint(); setTab(t || setTabNow); }
@@ -2547,6 +2595,178 @@ function autoRender(s) {
     $("au_st").innerHTML = t;
   }
   var a = x.auto;
+}
+
+/* ----------------------------------------- погода (отдельная вкладка) */
+var wxRefreshTimer = 0;
+function wxAutoRefresh() {
+  clearTimeout(wxRefreshTimer);
+  wxRefreshTimer = setTimeout(function () {
+    if (setTabNow === "wx") wxLoad();
+    wxAutoRefresh();
+  }, 15 * 60 * 1000);
+}
+function wxLoad() {
+  get("/api/state", function (s) {
+    var x = s.wx;
+    if (!x) return;
+
+    // Статус
+    if (!x.set) {
+      chip("wx_chip", "gray", "не настроена");
+      $("wx_up").innerHTML = "Укажите координаты в настройках.";
+      return;
+    }
+    if (!x.have) {
+      chip("wx_chip", x.err ? "red" : "amber", x.err ? "ошибка" : "жду");
+      $("wx_up").innerHTML = x.err || "Прогноз запрашивается…";
+      return;
+    }
+    var age = Math.round(x.age / 60);
+    chip("wx_chip", "green", "работает");
+    $("wx_up").innerHTML = "Обновлено " + age + " мин назад";
+
+    // Сегодня / завтра
+    if (x.pv0 >= 0) {
+      $("wx_pv0").innerHTML = num1(x.pv0.toFixed(1)) + " <span>кВт·ч</span>";
+      $("wx_rad0").innerHTML = "радиация " + num1(x.rad0.toFixed(1)) + " кВт·ч/м²";
+    } else {
+      $("wx_pv0").innerHTML = "—";
+      $("wx_rad0").innerHTML = "нет данных";
+    }
+    if (x.pv1 >= 0) {
+      $("wx_pv1").innerHTML = num1(x.pv1.toFixed(1)) + " <span>кВт·ч</span>";
+      $("wx_rad1").innerHTML = "радиация " + num1(x.rad1.toFixed(1)) + " кВт·ч/м²";
+    } else {
+      $("wx_pv1").innerHTML = "—";
+      $("wx_rad1").innerHTML = "нет данных";
+    }
+
+    // Сейчас
+    if (x.now >= 0) {
+      $("wx_now").innerHTML = x.now + " <span>Вт/м²</span>";
+    } else {
+      $("wx_now").innerHTML = "—";
+    }
+    if (x.k > 0) {
+      $("wx_k").innerHTML = "коэфф. " + num1(x.k.toFixed(2));
+    } else {
+      $("wx_k").innerHTML = "учится…";
+    }
+
+    // Ночная зарядка
+    var a = x.auto;
+    var autoHtml = "";
+    if (!a.on) {
+      autoHtml = "Выключена";
+    } else {
+      autoHtml = "Включена, порог " + num1(a.below.toFixed(1)) + " кВт·ч";
+      if (a.active) autoHtml += ", сейчас заряжаю от сети";
+      autoHtml += ", " + a.from + ":00–" + a.to + ":00";
+      if (a.msg.length) autoHtml += "<br>" + a.msg;
+    }
+    $("wx_auto").innerHTML = autoHtml;
+
+    // Облачность
+    var cl = x.cloud;
+    var clHtml = "";
+    if (!cl.on) {
+      clHtml = "Выключена";
+    } else {
+      clHtml = "Включена, порог «облачно» " + num1(cl.low.toFixed(2)) + ", «ясно» " + num1(cl.high.toFixed(2));
+      if (cl.active) clHtml += ", сейчас PBG (солнце)";
+      clHtml += ", " + cl.from + ":00–" + cl.to + ":00";
+      if (cl.msg.length) clHtml += "<br>" + cl.msg;
+    }
+    $("wx_cloud").innerHTML = clHtml;
+
+    // Почасовой график
+    wxHourlyDraw();
+  });
+}
+function wxHourlyDraw() {
+  get("/api/weather/hourly", function (r) {
+    if (!r || !r.h || r.h.length < 48) return;
+    var data = r.h; // 48 значений: [0..23] сегодня, [24..47] завтра
+    var svg = $("wx_svg");
+    if (!svg) return;
+    svg.innerHTML = "";
+    var W = svg.clientWidth || 600, H = 180;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+
+    var maxVal = 0;
+    for (var i = 0; i < 48; i++) if (data[i] > maxVal) maxVal = data[i];
+    if (maxVal <= 0) maxVal = 100;
+
+    var barW = W / 48 - 2;
+    var padT = 20, padB = 25;
+    var chartH = H - padT - padB;
+
+    // Горизонтальные линии
+    for (var p = 0; p <= 4; p++) {
+      var y = padT + chartH * (1 - p / 4);
+      var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", 0); line.setAttribute("x2", W);
+      line.setAttribute("y1", y); line.setAttribute("y2", y);
+      line.setAttribute("stroke", "#262c38"); line.setAttribute("stroke-width", "1");
+      svg.appendChild(line);
+
+      var txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      txt.setAttribute("x", 4); txt.setAttribute("y", y - 3);
+      txt.setAttribute("fill", "#8a93a5"); txt.setAttribute("font-size", "10");
+      txt.textContent = Math.round(maxVal * p / 4);
+      svg.appendChild(txt);
+    }
+
+    // Столбики
+    for (var i = 0; i < 48; i++) {
+      var val = data[i];
+      var barH = val > 0 ? (val / maxVal) * chartH : 0;
+      var x = i * (W / 48) + 1;
+      var y = padT + chartH - barH;
+
+      var rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", x); rect.setAttribute("y", y);
+      rect.setAttribute("width", barW); rect.setAttribute("height", barH);
+      rect.setAttribute("fill", i < 24 ? "#c98222" : "#5794e4");
+      rect.setAttribute("rx", "2");
+      rect.style.cursor = "pointer";
+      rect.addEventListener("mouseenter", function (idx, el) {
+        return function () {
+          var v = data[idx];
+          $("wx_tip").innerHTML = (idx < 24 ? "Сегодня" : "Завтра") + " " + (idx % 24) + ":00 — " + v + " Вт/м²";
+          el.setAttribute("fill", "#f0a83c");
+        };
+      }(i, rect));
+      rect.addEventListener("mouseleave", function (idx, el) {
+        return function () {
+          $("wx_tip").innerHTML = "нажмите на столбик";
+          el.setAttribute("fill", idx < 24 ? "#c98222" : "#5794e4");
+        };
+      }(i, rect));
+      svg.appendChild(rect);
+
+      // Метки часов через 6 часов
+      if (i % 6 === 0) {
+        var txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", x + barW / 2);
+        txt.setAttribute("y", H - 5);
+        txt.setAttribute("fill", "#8a93a5");
+        txt.setAttribute("font-size", "10");
+        txt.setAttribute("text-anchor", "middle");
+        txt.textContent = (idx < 24 ? idx : idx - 24) + ":00";
+        svg.appendChild(txt);
+      }
+    }
+
+    // Легенда
+    var leg = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    leg.setAttribute("x", W - 10); leg.setAttribute("y", 14);
+    leg.setAttribute("fill", "#c98222"); leg.setAttribute("font-size", "10");
+    leg.setAttribute("text-anchor", "end");
+    leg.textContent = "■ сегодня  ■ завтра";
+    svg.appendChild(leg);
+  });
 }
 // Единая кнопка «Сохранить всё» внизу страницы. Пароль — из единственного поля #pass.
 // Шлёт /api/auto (все параметры) и /api/sched (расписание) одним вызовом.

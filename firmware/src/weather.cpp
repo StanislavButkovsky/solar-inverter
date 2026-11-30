@@ -569,6 +569,32 @@ String cloudJson() {
            ",\"msg\":\"" + esc(s_cloudMsg) + "\"}";
 }
 
+// Почасовая радиация для графика на странице «Погода»: [0..23] — сегодня, [24..47] — завтра
+String weatherHourlyJson() {
+    xSemaphoreTake(s_mx, portMAX_DELAY);
+    String j = "[";
+    bool first = true;
+    int32_t d = localDay();
+    for (int h = 0; h < 24; h++) {
+        int idx = (d - s_fcDay) * 24 + h;
+        int16_t r = -1;
+        if (s_have && idx >= 0 && idx < 48) r = s_rad[idx];
+        if (!first) j += ",";
+        j += r;
+        first = false;
+    }
+    // Завтра: s_fcDay+1
+    for (int h = 0; h < 24; h++) {
+        int idx = (d + 1 - s_fcDay) * 24 + h;
+        int16_t r = -1;
+        if (s_have && idx >= 0 && idx < 48) r = s_rad[idx];
+        j += "," + String(r);
+    }
+    j += "]";
+    xSemaphoreGive(s_mx);
+    return j;
+}
+
 String weatherText() {
     const Config& c = cfg();
     if (c.lat == 0 && c.lon == 0) return "🌤 Погода не настроена: задайте координаты на странице модуля, «Настройки» → «Авто».";
