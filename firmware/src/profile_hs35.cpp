@@ -139,6 +139,7 @@ static volatile uint8_t s_wWhat = 0, s_wCode = 0;
 static uint32_t s_wMs = 0, s_wSeq = 0;
 static bool     s_wOk = false;
 static String   s_wMsg;
+static String   s_wReason;
 
 static bool wBusy();
 static bool gBusy();
@@ -151,6 +152,10 @@ static void wFinish(bool ok, const String& msg) {
 }
 
 String invSetSetting(uint8_t what, uint8_t code) {
+    return invSetSettingWithReason(what, code, "");
+}
+
+String invSetSettingWithReason(uint8_t what, uint8_t code, const String& reason) {
     // Запись OPP сверена с экраном 21.10.2026 (/opptest): коды те же, что
     // при чтении. После PBG инвертор ещё пару минут работает от сети и лишь
     // потом уходит на батарею — это не откат, а его собственная выдержка.
@@ -159,6 +164,7 @@ String invSetSetting(uint8_t what, uint8_t code) {
     s_wWhat = what;
     s_wCode = code;
     s_wMsg = "";
+    s_wReason = reason;
     s_w = W_QUEUED;
     return "";
 }
@@ -465,6 +471,7 @@ String invSettingsText() {
 
 uint32_t invSetSeq() { return s_wSeq; }
 String   invSetLastMsg() { return s_wMsg; }
+String   invSetReason()  { return s_wReason; }
 
 String invSetStatusJson() {
     static const char* const ST[] = { "idle", "busy", "busy", "busy", "busy", "done" };

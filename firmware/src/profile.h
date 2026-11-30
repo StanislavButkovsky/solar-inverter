@@ -43,9 +43,11 @@ String invTrace();                       // журнал обмена — пос
 // what: 0 — приоритет работы (OPP), 1 — приоритет зарядки (CHP).
 // Вернёт "" — принято в работу, иначе причину отказа.
 String   invSetSetting(uint8_t what, uint8_t code);
+String   invSetSettingWithReason(uint8_t what, uint8_t code, const String& reason);
 String   invSetStatusJson();             // {"state":…,"msg":…,"seq":N}
 uint32_t invSetSeq();                    // растёт на каждом завершённом переключении
 String   invSetLastMsg();
+String   invSetReason();                 // причина переключения (для уведомлений)
 
 // Остальные настройки инвертора (у HS35 — hs35_settings.h): все значения,
 // пределы и почему нельзя писать; запись; отметка «сверено с экраном».

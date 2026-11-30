@@ -340,7 +340,7 @@ static void cloudAutoStep(int32_t day, int hour) {
             // Радиация не определена — ставим GRD
             if (millis() - s_cloudWantMs > 60000) {
                 s_cloudWantMs = millis();
-                invSetSetting(0, 0); // GRD
+                invSetSettingWithReason(0, 0, "радиация не определена → GRD");
             }
         }
         return;
@@ -357,7 +357,7 @@ static void cloudAutoStep(int32_t day, int hour) {
         if (s_cloudActive && v.prioOut != 0) {
             if (millis() - s_cloudWantMs > 60000) {
                 s_cloudWantMs = millis();
-                invSetSetting(0, 0); // GRD
+                invSetSettingWithReason(0, 0, "панели не выдают мощность → GRD");
             }
         }
         return;
@@ -371,14 +371,16 @@ static void cloudAutoStep(int32_t day, int hour) {
         if (curOpp != 0) {
             if (millis() - s_cloudWantMs > 60000) {
                 s_cloudWantMs = millis();
-                invSetSetting(0, 0); // GRD
+                float pct = ratio * 100;
+                invSetSettingWithReason(0, 0, "облачно: панели " + String(pct, 0) + "% от прогноза → GRD");
             }
         }
     } else if (ratio >= cfg().cloudHigh && curOpp != 2) {
         // Ясно — ставим PBG
         if (s_cloudActive && millis() - s_cloudWantMs > 60000) {
             s_cloudWantMs = millis();
-            invSetSetting(0, 2); // PBG
+            float pct = ratio * 100;
+            invSetSettingWithReason(0, 2, "ясно: панели " + String(pct, 0) + "% от прогноза → PBG");
         }
     }
 }

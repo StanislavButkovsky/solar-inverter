@@ -769,8 +769,10 @@ void webLoop() {
     if (invSetSeq() != setSeq) {
         setSeq = invSetSeq();
         String m = invSetLastMsg();
+        String r = invSetReason();
+        String full = r.length() ? m + "\n(" + r + ")" : m;
         evAdd(EV_INV_SET, m.c_str());
-        tgNotify("⚙️ " + m);
+        tgNotify("⚙️ " + full);
     }
     if (s_wifiScanReq) {
         s_wifiScanReq = false;
