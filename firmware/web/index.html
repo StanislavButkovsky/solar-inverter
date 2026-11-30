@@ -2523,6 +2523,16 @@ function autoRender(s) {
     $("au_from").value = x.auto.from;
     $("au_to").value = x.auto.to;
     $("au_soc").value = x.auto.soc;
+
+    // Облачность
+    var cl = x.cloud;
+    $("cl_on").value = cl.on ? "1" : "0";
+    $("cl_low").value = num1(cl.low);
+    $("cl_high").value = num1(cl.high);
+    $("cl_socmin").value = cl.socMin;
+    $("cl_socmax").value = cl.socMax;
+    $("cl_from").value = cl.from;
+    $("cl_to").value = cl.to;
   }
   if (!x.set) { chip("au_chip", "gray", "не настроена"); $("au_st").innerHTML = "Укажите координаты дома."; }
   else if (!x.have) {
@@ -2537,18 +2547,6 @@ function autoRender(s) {
     $("au_st").innerHTML = t;
   }
   var a = x.auto;
-
-  // Облачность
-  var cl = x.cloud;
-  if (!auFilled) {
-    $("cl_on").value = cl.on ? "1" : "0";
-    $("cl_low").value = num1(cl.low);
-    $("cl_high").value = num1(cl.high);
-    $("cl_socmin").value = cl.socMin;
-    $("cl_socmax").value = cl.socMax;
-    $("cl_from").value = cl.from;
-    $("cl_to").value = cl.to;
-  }
 }
 // Единая кнопка «Сохранить всё» внизу страницы. Пароль — из единственного поля #pass.
 // Шлёт /api/auto (все параметры) и /api/sched (расписание) одним вызовом.
