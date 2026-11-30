@@ -84,6 +84,7 @@ void cfgSave() {
     prefs.putFloat("bcap", g_cfg.bCapAh);
     prefs.putUShort("bfull", g_cfg.bFullMv);
     prefs.putUShort("bempty", g_cfg.bEmptyMv);
+    prefs.end();
 }
 
 void cfgFactoryReset() {
