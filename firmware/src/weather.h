@@ -32,6 +32,7 @@ String weatherText();            // для бота: прогноз и авто�
 String weatherHourlyJson();      // для страницы «Погода»: 48 почасовых значений
 bool   weatherChargeActive();    // ночная зарядка сейчас держит CHP = PNG
 bool   weatherCloudActive();     // облачность сейчас держит OPP = PBG
+float  weatherCloudRatio();      // текущий коэффициент: 0–100%, 100% = как прогноз
 String cloudJson();              // для страницы: настройки и текущее состояние
 void   weatherAutoReconsider();  // настройки ночной зарядки сменились — решить заново
 

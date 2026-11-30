@@ -387,6 +387,22 @@ static void cloudAutoStep(int32_t day, int hour) {
 
 bool weatherCloudActive() { return s_cloudActive; }
 
+// Текущий коэффициент облачности: 0–100%, где 100% = панели выдают как прогнозировалось.
+// 0 = нет данных или панели не выдают ничего.
+float weatherCloudRatio() {
+    InvState v = invSnapshot();
+    if (!v.fresh) return 0;
+    int rad = weatherNowRad();
+    if (rad <= 0) return 0;
+    float k = kNow(nullptr);
+    if (k <= 0) return 0;
+    float expected = rad * k;
+    if (expected <= 0) return 0;
+    float pvW = v.pvW;
+    if (pvW <= 0) return 0;
+    return (pvW / expected) * 100.0f;
+}
+
 // ------------------------------------------------------------------ автоматика
 
 static void autoSave() {

@@ -231,6 +231,14 @@ void webStart() {
                     String("{\"h\":" + weatherHourlyJson() + "}"));
     });
 
+    // Текущий коэффициент облачности: 0–100%, 100% = панели выдают как прогнозировалось
+    server.on("/api/weather/cloud", HTTP_GET, []() {
+        server.sendHeader("Cache-Control", "no-store");
+        float r = weatherCloudRatio();
+        server.send(200, "application/json; charset=utf-8",
+                    String("{\"r\":" + String(r, 1) + "}"));
+    });
+
     server.on("/api/ble/release", HTTP_GET, []() {
         if (denied()) return;
         uint32_t m = server.hasArg("min") ? server.arg("min").toInt() : 10;
