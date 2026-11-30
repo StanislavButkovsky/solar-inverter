@@ -1127,8 +1127,7 @@ body.light pre.rep { background: #f2f4f8; }
       </div>
 
       <!-- Почасовой график радиации -->
-      <div style="margin-top:20px;position:relative">
-        <div id="wx_cloud_badge" style="position:absolute;top:28px;left:12px;z-index:10"></div>
+      <div style="margin-top:20px">
         <h2>Радиация по часам, Вт/м²</h2>
         <svg class="pw" id="wx_svg" style="height:180px;width:100%" width="100%" viewBox="0 0 600 180"></svg>
         <div id="wx_tip" class="sub" style="margin-top:8px">нажмите на столбик</div>
@@ -2771,16 +2770,13 @@ function wxHourlyDraw() {
     // Облачность: загружаем текущий коэффициент и показываем на графике
     get("/api/weather/cloud", function (c) {
       var pct = Math.round(c.r);
-      if (pct <= 0) {
-        $("wx_cloud_badge").innerHTML = "";
-        return;
-      }
+      if (pct <= 0) return;
       var label = pct >= 80 ? "ясно" : pct >= 50 ? "переменная" : "облачно";
       var color = pct >= 80 ? "#4caf50" : pct >= 50 ? "#ff9800" : "#78909c";
-      $("wx_cloud_badge").innerHTML =
-        '<span style="position:absolute;top:8px;left:12px;background:' + color +
-        ';color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:bold;">' +
-        pct + '% ' + label + '</span>';
+      var badgeHtml =
+        '<rect x="8" y="4" width="' + (String(pct).length + label.length + 6) + '" height="16" rx="4" fill="' + color + '" opacity="0.9"/>' +
+        '<text x="16" y="15" fill="#fff" font-size="11" font-weight="bold">' + pct + '% ' + label + '</text>';
+      svg.innerHTML += badgeHtml;
     });
 
     $("wx_tip").innerHTML = "график построен";
