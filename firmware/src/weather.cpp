@@ -17,6 +17,7 @@
 #include <Preferences.h>
 #include <time.h>
 #include <algorithm>
+#include <math.h>
 
 static const int32_t  TZ_SEC   = 3 * 3600;                 // как везде в прошивке
 static const uint32_t EVERY_MS = 3UL * 3600 * 1000;        // прогноз раз в 3 часа
@@ -228,9 +229,58 @@ static float kLearned() {
     return v[i < s_kn ? i : s_kn - 1];
 }
 
-static float kNow(String* src) {
+// Сезонный множитель: зимой солнце низко, горизонтальная радиация проходит
+// длинный путь в атмосфере и падает под углом — панели выдают меньше.
+// Множитель = sin(угол_солнца_сегодня) / sin(угол_солнца_обучения).
+// В декабре угол ~22° (sin 0.37), в июне ~69° (sin 0.93) — разница 2.5×.
+static float seasonalFactor(int32_t today) {
+    if (s_kn < 3) return 1.0f;
+
+    auto sinNoonElev = [](int32_t d) -> float {
+        // День года (1–365) из абсолютного номера дня
+        int32_t a = d + 306;
+        int32_t b = a / 365.25f;
+        int32_t c = a - b * 365 + 50;
+        int32_t doy = (c % 365) + 1;
+        // Склонение солнца ≈ 23.45° × sin(360/365 × (doy − 81))
+        float dec = 23.45f * sinf(radians(360.0f / 365.0f * (doy - 81.0f)));
+        // Угол солнца в полдень = 90° − |широта − склонение|
+        float elev = 90.0f - abs(cfg().lat - dec);
+        return sinf(radians(elev));
+    };
+
+    float sum_sin = 0;
+    for (uint8_t i = 0; i < s_kn; i++) {
+        sum_sin += sinNoonElev(s_k[i]);
+    }
+    float avg_sin = sum_sin / s_kn;
+    if (avg_sin <= 0) return 1.0f;
+
+    float today_sin = sinNoonElev(today);
+    return today_sin / avg_sin;
+}
+
+static float kNow(int32_t day, String* src) {
     float k = kLearned();
-    if (k > 0) { if (src) *src = "по факту, дней: " + String(s_kn); return k; }
+    if (k > 0) {
+        // Ограничиваем сверху мощностью панелей — они не выдают больше номинала.
+        // Без этого завышенный коэффициент ломает «облачность»: expected слишком большой,
+        // ratio падает ниже cloudLow и модуль ставит GRD, хотя сейчас ясно.
+        if (cfg().pvKwp > 0 && k > cfg().pvKwp) k = cfg().pvKwp;
+
+        // Сезонная коррекция: коэффициент учится на данных за определённый период.
+        // Зимой солнце низко — панели выдают меньше на единицу радиации.
+        // Летом солнце высоко — выдают больше. Корректируем k по углу солнца.
+        float sf = seasonalFactor(day);
+        k *= sf;
+
+        // Не даём уйти в ноль или превысить номинал
+        if (cfg().pvKwp > 0 && k > cfg().pvKwp) k = cfg().pvKwp;
+        if (k <= 0) k = cfg().pvKwp * PR; // fallback
+
+        if (src) *src = "по факту, дней: " + String(s_kn);
+        return k;
+    }
     if (cfg().pvKwp > 0) { if (src) *src = "по мощности панелей"; return cfg().pvKwp * PR; }
     if (src) *src = "";
     return -1;
@@ -242,7 +292,7 @@ float weatherPvKwh(int8_t off) {
     xSemaphoreTake(s_mx, portMAX_DELAY);
     float sum = daySum(d + off);
     xSemaphoreGive(s_mx);
-    float k = kNow(nullptr);
+    float k = kNow(d, nullptr);
     return sum < 0 || k <= 0 ? -1 : sum * k;
 }
 
@@ -347,7 +397,7 @@ static void cloudAutoStep(int32_t day, int hour) {
     }
 
     // Ожидаемая мощность панелей: радиация (Вт/м²) × коэффициент
-    float k = kNow(nullptr);
+    float k = kNow(day, nullptr);
     if (k <= 0) return; // нет коэффициента — не можем оценить
     float expected = rad * k; // Вт
 
@@ -394,7 +444,9 @@ float weatherCloudRatio() {
     if (!v.fresh) return 0;
     int rad = weatherNowRad();
     if (rad <= 0) return 0;
-    float k = kNow(nullptr);
+    int32_t d = localDay();
+    if (d < 0) return 0;
+    float k = kNow(d, nullptr);
     if (k <= 0) return 0;
     float expected = rad * k;
     if (expected <= 0) return 0;
@@ -539,9 +591,9 @@ static String esc(String s) { s.replace("\"", "'"); return s; }
 
 String weatherJson() {
     String src;
-    float k = kNow(&src);
-    xSemaphoreTake(s_mx, portMAX_DELAY);
     int32_t d = localDay();
+    float k = kNow(d, &src);
+    xSemaphoreTake(s_mx, portMAX_DELAY);
     float s0 = daySum(d), s1 = daySum(d + 1);
     bool have = s_have;
     uint32_t age = have ? (millis() - s_fetchedMs) / 1000 : 0;
@@ -622,7 +674,7 @@ String weatherText() {
     xSemaphoreGive(s_mx);
     if (s0 < 0 && s1 < 0) return "🌤 Прогноза пока нет" + (err.length() ? ": " + err : String("."));
     String src;
-    kNow(&src);
+    kNow(d, &src);
     String r = "🌤 Прогноз солнца\n";
     r += "сегодня: " + (p0 >= 0 ? String(p0, 1) + " кВт·ч" : String("—")) + " (радиация " + String(s0, 1) + " кВт·ч/м²)\n";
     r += "завтра: " + (p1 >= 0 ? String(p1, 1) + " кВт·ч" : String("—")) + " (радиация " + String(s1, 1) + " кВт·ч/м²)";
