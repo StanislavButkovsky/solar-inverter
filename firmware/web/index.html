@@ -727,6 +727,7 @@ body.light pre.rep { background: #f2f4f8; }
       плата сломается.
     </div></div>
     <a class="btn wide" href="/api/stats.csv" download>Скачать CSV</a>
+    <button class="btn wide" onclick="statsClear()" style="background:#663333;color:#ffcccc;margin-top:6px">Сбросить статистику</button>
   </div>
   </div><div class="col c1"><div class="card">
     <h2>Отключения сети</h2>
@@ -931,23 +932,21 @@ body.light pre.rep { background: #f2f4f8; }
         переключения модуль перечитывает настройку и пишет, встала ли она.
       </div>
       <label>Приоритет работы (OPP) — сейчас <b id="set_opp_now">—</b></label>
-      <select id="set_opp" onchange="this.dataset.touched=1">
-        <option value="0">GRD — сеть в приоритете</option>
-        <option value="1">PU — солнце в приоритете</option>
-        <option value="2">PBG — солнце → батарея → сеть</option>
-      </select>
+      <div style="display:flex;gap:6px;margin-top:4px" id="opp_btns">
+        <button class="wide opp_btn" data-v="0" onclick="oppToggle()">GRD</button>
+        <button class="wide opp_btn" data-v="1" onclick="oppToggle()">PU</button>
+        <button class="wide opp_btn" data-v="2" onclick="oppToggle()">PBG</button>
+      </div>
       <div class="sub" style="margin-top:4px">
         После PBG инвертор может ещё пару минут работать от сети и только потом
         перейти на батарею — это его выдержка, не ошибка.
       </div>
-      <div style="margin-top:8px"><button class="wide" onclick="invSet('opp')">Переключить OPP</button></div>
       <label>Приоритет зарядки (CHP) — сейчас <b id="set_chp_now">—</b></label>
-      <select id="set_chp" onchange="this.dataset.touched=1">
-        <option value="0">PV — от солнца в приоритете</option>
-        <option value="1">PNG — от солнца и сети</option>
-        <option value="2">OPV — только от солнца</option>
-      </select>
-      <div style="margin-top:8px"><button class="wide" onclick="invSet('chp')">Переключить CHP</button></div>
+      <div style="display:flex;gap:6px;margin-top:4px" id="chp_btns">
+        <button class="wide chp_btn" data-v="0" onclick="chpToggle()">PV</button>
+        <button class="wide chp_btn" data-v="1" onclick="chpToggle()">PNG</button>
+        <button class="wide chp_btn" data-v="2" onclick="chpToggle()">OPV</button>
+      </div>
       <div class="sub" id="set_msg" style="margin-top:8px"></div>
     </div></div>
   </div>
@@ -2253,24 +2252,56 @@ function setRender(s) {
   if (!v) return;
   $("set_opp_now").innerHTML = v.fresh ? (PRIO_OUT[v.prioOut] || "неизвестно").split(" — ")[0] : "—";
   $("set_chp_now").innerHTML = v.fresh ? (PRIO_CHG[v.prioChg] || "неизвестно").split(" — ")[0] : "—";
-  // Список стоит на текущем значении, пока человек сам его не тронул.
-  if (v.fresh && v.prioOut < 3 && !$("set_opp").dataset.touched) $("set_opp").value = String(v.prioOut);
-  if (v.fresh && v.prioChg < 3 && !$("set_chp").dataset.touched) $("set_chp").value = String(v.prioChg);
+  // Подсветить активные кнопки
+  if (v.fresh && v.prioOut < 3) {
+    var oppBtns = document.querySelectorAll('.opp_btn');
+    for (var i = 0; i < oppBtns.length; i++) {
+      oppBtns[i].style.background = oppBtns[i].dataset.v == v.prioOut ? '#3366cc' : '';
+      oppBtns[i].style.color = oppBtns[i].dataset.v == v.prioOut ? '#fff' : '';
+    }
+  }
+  if (v.fresh && v.prioChg < 3) {
+    var chpBtns = document.querySelectorAll('.chp_btn');
+    for (var i = 0; i < chpBtns.length; i++) {
+      chpBtns[i].style.background = chpBtns[i].dataset.v == v.prioChg ? '#3366cc' : '';
+      chpBtns[i].style.color = chpBtns[i].dataset.v == v.prioChg ? '#fff' : '';
+    }
+  }
   var w = v.set;
   if (!w || w.state === "none") return;
   if (w.state === "busy") $("set_msg").innerHTML = "переключаю, жду ответа инвертора…";
   else if (setWaitSeq >= 0 && w.seq !== setWaitSeq) {
     $("set_msg").innerHTML = (w.ok ? "✓ " : "✗ ") + w.msg;
     setWaitSeq = -1;
-    delete $("set_opp").dataset.touched; delete $("set_chp").dataset.touched;   // дальше — снова по факту
   }
 }
-function invSet(what) {
-  var sel = $("set_" + what), code = sel.value, name = sel.options[sel.selectedIndex].text;
-  if (!confirm("Переключить " + what.toUpperCase() + " на «" + name + "»?")) return;
-  get("/api/state", function (s) {                 // запомнить, какое завершение ждём
+function oppToggle() {
+  var btns = document.querySelectorAll('.opp_btn');
+  var code = -1;
+  for (var i = 0; i < btns.length; i++) {
+    if (btns[i].style.background === 'rgb(51, 102, 204)') { code = parseInt(btns[i].dataset.v); break; }
+  }
+  if (code < 0) return;
+  var name = btns[code].textContent;
+  get("/api/state", function (s) {
     setWaitSeq = s.inv && s.inv.set ? s.inv.set.seq : 0;
-    get("/api/inv/set?what=" + what + "&code=" + code, function (r) {
+    get("/api/inv/set?what=opp&code=" + code, function (r) {
+      $("set_msg").innerHTML = r.ok ? "отправлено, жду ответа инвертора…" : ("не принято: " + (r.error || "?"));
+      if (!r.ok) setWaitSeq = -1;
+    }, function () { $("set_msg").innerHTML = "модуль не ответил"; setWaitSeq = -1; });
+  });
+}
+function chpToggle() {
+  var btns = document.querySelectorAll('.chp_btn');
+  var code = -1;
+  for (var i = 0; i < btns.length; i++) {
+    if (btns[i].style.background === 'rgb(51, 102, 204)') { code = parseInt(btns[i].dataset.v); break; }
+  }
+  if (code < 0) return;
+  var name = btns[code].textContent;
+  get("/api/state", function (s) {
+    setWaitSeq = s.inv && s.inv.set ? s.inv.set.seq : 0;
+    get("/api/inv/set?what=chp&code=" + code, function (r) {
       $("set_msg").innerHTML = r.ok ? "отправлено, жду ответа инвертора…" : ("не принято: " + (r.error || "?"));
       if (!r.ok) setWaitSeq = -1;
     }, function () { $("set_msg").innerHTML = "модуль не ответил"; setWaitSeq = -1; });
@@ -3363,6 +3394,18 @@ function barLabel(t, short) {
 }
 function metricVal(b) { return stM === "o" ? b.o : b[stM]; }
 function metricText(v) { return stM === "o" ? dur(v) : ("≈ " + kwh(v) + " кВт·ч"); }
+
+function statsClear() {
+  if (!confirm("Сбросить всю статистику? Это действие необратимо.")) return;
+  get("/api/stats/clear", function (r) {
+    if (r.ok) {
+      alert("Статистика сброшена");
+      stData = null; stLoad();
+    } else {
+      alert("Ошибка: " + (r.error || "?"));
+    }
+  }, function () { alert("модуль не ответил"); });
+}
 
 function stRange(r) {
   if (r === "custom" && !stFrom && stData && stData.from) { stFrom = stData.from; stTo = stData.to; }
