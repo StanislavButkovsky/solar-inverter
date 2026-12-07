@@ -522,6 +522,13 @@ body.light pre.rep { background: #f2f4f8; }
         <div class="cap" id="soccap">заряд батареи</div>
         <div class="sub" id="soceta" style="margin-top:4px"></div>
         <div class="sub hidden" id="socbms" style="margin-top:2px"></div>
+        <!-- Мини-график SOC за 24 часа -->
+        <svg id="soc_hist" viewBox="0 0 240 50" style="width:100%;height:50px;margin-top:8px;display:block" opacity="0">
+          <polyline id="soc_hist_line" fill="none" stroke="#23a35a" stroke-width="1.5" stroke-linejoin="round"/>
+          <g id="soc_hist_bars"></g>
+          <text x="4" y="10" fill="#8a93a5" font-size="8">24ч</text>
+          <text x="236" y="10" text-anchor="end" fill="#8a93a5" font-size="8">сейчас</text>
+        </svg>
         <div id="battwarn" style="margin-top:8px"></div>
         <div style="margin-top:12px">
           <span class="chip gray" id="link" style="margin:0">нет связи</span>
@@ -1829,6 +1836,9 @@ function render(s) {
   // на всякий случай: страница может открыться не с самого верха
   if (!b.cellCount && !socKnown) $("socbar").style.width = "0%";
 
+  // Мини-график SOC за 24 часа
+  socHistLoad();
+
   /* --- плитки --- */
   // Знак и есть режим: плюс — в батарею, минус — из батареи.
   // Отдельная плашка «заряд/разряд» это дублировала, поэтому её больше нет.
@@ -3092,6 +3102,38 @@ function setRefresh(sec) {
 /* ----------------------------------------- график за сутки */
 var PW = [["pv", "Солнце"], ["load", "Нагрузка"], ["batt", "Батарея"], ["grid", "Сеть"]];
 var pwData = null, pwSel = -1;
+
+function socHistLoad() {
+  get("/api/soc/history", function (d) {
+    if (!d || !d.h || !d.h.length) return;
+    var svg = $("soc_hist"), line = $("soc_hist_line"), bars = $("soc_hist_bars");
+    if (!svg) return;
+    var h = d.h, W = 240, H = 50, pad = 8;
+    var pts = [];
+    for (var i = 0; i < 24; i++) {
+      if (h[i] === null) continue;
+      var x = (i / 23) * (W - 20) + 10;
+      var y = H - pad - (h[i] / 100) * (H - 12);
+      pts.push(x + "," + y.toFixed(1));
+    }
+    line.setAttribute("points", pts.join(" "));
+    // Цвет линии по текущему SOC
+    var cur = h[23];
+    if (cur !== null) {
+      var col = cur < 20 ? "#e5573f" : (cur < 40 ? "#f0a83c" : "#23a35a");
+      line.setAttribute("stroke", col);
+    }
+    // Метки SOC
+    var labels = [0, 25, 50, 75, 100];
+    var lblHtml = "";
+    for (var l = 0; l < labels.length; l++) {
+      var y = H - pad - (labels[l] / 100) * (H - 12);
+      lblHtml += '<text x="2" y="' + (y + 3) + '" fill="#5f6879" font-size="7">' + labels[l] + '%</text>';
+    }
+    bars.innerHTML = lblHtml;
+    svg.setAttribute("opacity", "1");
+  });
+}
 
 function pwLoad() {
   if (busyRadio || onSettings || onStats) return;

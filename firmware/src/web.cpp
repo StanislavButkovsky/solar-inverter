@@ -690,6 +690,23 @@ void webStart() {
         server.sendContent("");
     });
 
+    // SOC за 24 часа: массив из 24 значений (0 — сейчас, 23 — 23 часа назад)
+    server.on("/api/soc/history", HTTP_GET, []() {
+        int16_t pv[24], load[24];
+        uint8_t soc[24];
+        if (!statsPower24(pv, load, soc)) {
+            server.send(200, "application/json", "{\"h\":null}");
+            return;
+        }
+        String j = "{\"h\":[";
+        for (int i = 0; i < 24; i++) {
+            if (i) j += ",";
+            j += (soc[i] == 255 ? "null" : String(soc[i]));
+        }
+        j += "]}";
+        server.send(200, "application/json; charset=utf-8", j);
+    });
+
     // Переключение настроек инвертора: what=opp|chp, code — из сверенных.
     // Только под паролем модуля; без заданного пароля запись запрещена вовсе.
     server.on("/api/inv/set", HTTP_GET, []() {
