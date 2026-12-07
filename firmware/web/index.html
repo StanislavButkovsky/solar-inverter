@@ -86,7 +86,7 @@ body.light .chip.solidred { background: #e5573f; color: #fff; }
 .hero .big { font-size: 72px; line-height: 1; font-weight: 300; letter-spacing: -.02em; }
 .hero .big span { font-size: 28px; font-weight: 400; color: #8a93a5; }
 .hero .cap { color: #8a93a5; font-size: 13px; margin-top: 10px; }
-.track { height: 16px; background: #232a36; border-radius: 8px; overflow: hidden; margin-top: 16px; }
+/* --- заряд батареи: круговой прогресс-бар (SVG) --- */
 .track i { display: block; height: 100%; width: 0; border-radius: 8px;
            -webkit-transition: width .5s; transition: width .5s; }
 
@@ -513,7 +513,12 @@ body.light pre.rep { background: #f2f4f8; }
     <div class="row">
       <div class="col c1"><div class="card hero">
         <div class="big"><b id="soc">—</b><span> %</span></div>
-        <div class="track"><i id="socbar"></i></div>
+        <svg id="soc_donut" viewBox="0 0 120 120" style="width:160px;height:160px;margin:8px auto;display:block">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#222836" stroke-width="10"/>
+          <circle id="soc_donut_arc" cx="60" cy="60" r="52" fill="none" stroke="#2ecc71" stroke-width="10"
+                  stroke-dasharray="0 327" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+          <text x="60" y="64" text-anchor="middle" fill="#8a93a5" font-size="10">заряд</text>
+        </svg>
         <div class="cap" id="soccap">заряд батареи</div>
         <div class="sub" id="soceta" style="margin-top:4px"></div>
         <div class="sub hidden" id="socbms" style="margin-top:2px"></div>
@@ -1786,8 +1791,10 @@ function render(s) {
   $("soc").innerHTML = socKnown ? fmt(b.soc, 1) : "—";
   var pct = socKnown ? Math.max(0, Math.min(100, b.soc)) : 0;
   var col = b.soc < 20 ? "#e5573f" : (b.soc < 40 ? "#f0a83c" : "#2ecc71");
-  $("socbar").style.width = pct + "%";
-  $("socbar").style.background = col;
+  // Круговой бар
+  var C = 2 * Math.PI * 52; // ≈ 327
+  $("soc_donut_arc").setAttribute("stroke-dasharray", (pct / 100 * C).toFixed(1) + " " + C.toFixed(1));
+  $("soc_donut_arc").setAttribute("stroke", col);
   // Запас в киловатт-часах — это ампер-часы на текущее напряжение сборки.
   // Оценка мгновенная: под нагрузкой напряжение просядет и цифра слегка уменьшится.
   var kwh = b.remainAh * b.v / 1000;
