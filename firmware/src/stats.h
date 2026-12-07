@@ -51,7 +51,11 @@ struct StatSum {
     uint16_t outages, socDays, deepDays;  // дней, когда заряд знали; из них разряжались до 20 % и ниже
 };
 bool     statsSum(uint32_t fromDay, uint32_t toDay, StatSum& out);   // false — времени нет
-uint32_t statsDay();                      // сегодня, местные сутки от 1970; 0 — времени нет      // прогноз выработки на сегодня — из weather.cpp
+uint32_t statsDay();                      // сегодня, местные сутки от 1970; 0 — времени нет
+uint32_t statsDayAt(int daysAgo);         // N дней назад: 0 — сегодня, 1 — вчера, -1 — завтра
+// Прогноз выработки на сегодня — из weather.cpp
+// Для API прогноз/факт: прочитать данные дня
+void   statsDayRec(uint32_t day, float& pvWh, float& pvFcWh);
 // Вся история по дням CSV-таблицей, по частям: для выгрузки и бэкапа в бот.
 void   statsCsv(void (*emit)(const String&, void*), void* ctx);
 float  statsBattAvgA();                   // средний ток батареи за ~3 мин, А: + заряд, − разряд

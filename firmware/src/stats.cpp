@@ -137,6 +137,18 @@ void statsTodayOutages(uint32_t& seconds, uint16_t& count) {
 
 uint32_t statsDay() { return s_bound ? s_day.day : 0; }
 
+uint32_t statsDayAt(int daysAgo) {
+    if (!s_bound) return 0;
+    return s_day.day + daysAgo;
+}
+
+void statsDayRec(uint32_t day, float& pvWh, float& pvFcWh) {
+    DayRec r;
+    dayAt(day, r);
+    pvWh = r.pvWh / 1000.0f;
+    pvFcWh = r.pvFcWh / 1000.0f;
+}
+
 static void dayAt(uint32_t d, DayRec& r);
 
 // Состав нагрузки: сколько её энергии дали солнце, батарея и сеть. Каждую
