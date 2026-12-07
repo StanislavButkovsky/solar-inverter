@@ -142,14 +142,14 @@ uint32_t statsDayAt(int daysAgo) {
     return s_day.day + daysAgo;
 }
 
+static void dayAt(uint32_t d, DayRec& r);
+
 void statsDayRec(uint32_t day, float& pvWh, float& pvFcWh) {
     DayRec r;
     dayAt(day, r);
     pvWh = r.pvWh / 1000.0f;
     pvFcWh = r.pvFcWh / 1000.0f;
 }
-
-static void dayAt(uint32_t d, DayRec& r);
 
 // Состав нагрузки: сколько её энергии дали солнце, батарея и сеть. Каждую
 // секунду, как полоса подмешивания на дашборде: солнце первым (сколько его
