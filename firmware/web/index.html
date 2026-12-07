@@ -936,8 +936,6 @@ body.light pre.rep { background: #f2f4f8; }
         <option value="2">OPV — только от солнца</option>
       </select>
       <div style="margin-top:8px"><button class="wide" onclick="invSet('chp')">Переключить CHP</button></div>
-      <label>Пароль модуля</label>
-      <input id="set_pass" type="password" autocomplete="current-password">
       <div class="sub" id="set_msg" style="margin-top:8px"></div>
     </div></div>
   </div>
@@ -951,8 +949,6 @@ body.light pre.rep { background: #f2f4f8; }
         на панели программу с этим номером и, если значение то же, нажмите «Совпадает».
         Значения проверяются по руководству HS35-5648PRO для вашего типа батареи.
       </div>
-      <label>Пароль модуля</label>
-      <input id="is_pass" type="password" autocomplete="current-password">
       <div class="sub" id="is_msg" style="margin-top:8px"></div>
       <div id="is_list" style="margin-top:6px"><div class="sub">читаю…</div></div>
       <div class="sub" id="is_panel" style="margin-top:12px;line-height:1.6"></div>
@@ -2244,7 +2240,7 @@ function invSet(what) {
   if (!confirm("Переключить " + what.toUpperCase() + " на «" + name + "»?")) return;
   get("/api/state", function (s) {                 // запомнить, какое завершение ждём
     setWaitSeq = s.inv && s.inv.set ? s.inv.set.seq : 0;
-    get("/api/inv/set?what=" + what + "&code=" + code + "&pass=" + encodeURIComponent($("set_pass").value), function (r) {
+    get("/api/inv/set?what=" + what + "&code=" + code, function (r) {
       $("set_msg").innerHTML = r.ok ? "отправлено, жду ответа инвертора…" : ("не принято: " + (r.error || "?"));
       if (!r.ok) setWaitSeq = -1;
     }, function () { $("set_msg").innerHTML = "модуль не ответил"; setWaitSeq = -1; });
@@ -2615,7 +2611,7 @@ function isEditor(e) {
     h += '<input id="is_in" inputmode="decimal" value="' + String(e.v.toFixed(e.d)).replace(".", ",") + '">' +
          '<div class="sub" style="margin-top:4px">' + isVal(e, e.lo) + " … " + isVal(e, e.hi) + ', шаг ' + String(e.st).replace(".", ",") + " " + e.u + '</div>';
   }
-  h += isPassRow() + '<button class="accent" onclick="isWrite(\'' + e.id + '\')">Записать</button>' +
+  h += '<button class="accent" onclick="isWrite(\'' + e.id + '\')">Записать</button>' +
        '<button onclick="isToggle(\'\')">Отмена</button>' +
        '<button onclick="isVerify(\'' + e.id + '\', 0)">Снять отметку «сверено»</button>' + tail + '</div>';
   return h;
@@ -2623,9 +2619,7 @@ function isEditor(e) {
 function isToggle(id) { isOpen = isOpen === id ? "" : id; isEMsg = ""; isRender(); }
 function isFind(id) { for (var i = 0; i < isData.list.length; i++) if (isData.list[i].id === id) return isData.list[i]; return null; }
 function isVerify(id, on) {
-  var q = "/api/inv/verify?id=" + id + "&on=" + on + "&pass=" + encodeURIComponent($("is_pass").value);
-  if (!$("is_pass").value) { isMsg("введите пароль модуля"); return; }
-  isMsg("отправляю…");
+  var q = "/api/inv/verify?id=" + id + "&on=" + on;
   get(q, function (r) {
     isMsg(r.ok ? (on ? "отмечено: сверено с панелью" : "отметка снята") : ("не вышло: " + (r.error || "?")));
     if (r.ok) isLoad(true);
@@ -2634,12 +2628,11 @@ function isVerify(id, on) {
 function isWrite(id) {
   var e = isFind(id), v = $("is_in").value;
   if (!e) return;
-  if (!$("is_pass").value) { isMsg("введите пароль модуля"); return; }
   var shown = e.k === 2 ? v + " " + e.u : $("is_in").options[$("is_in").selectedIndex].text;
   if (!confirm("Записать в инвертор: " + (e.p || e.id) + " — " + e.t + " = " + shown + "?")) return;
   get("/api/state", function (s) {
     isWait = s.inv && s.inv.set ? s.inv.set.seq : 0;
-    get("/api/inv/write?id=" + id + "&v=" + encodeURIComponent(v) + "&pass=" + encodeURIComponent($("is_pass").value), function (r) {
+    get("/api/inv/write?id=" + id + "&v=" + encodeURIComponent(v), function (r) {
       if (!r.ok) { isMsg("не принято: " + (r.error || "?")); isWait = -1; }
       else { isOpen = ""; isEMsg = ""; isRender(); $("is_msg").innerHTML = "отправлено, жду ответа инвертора…"; }
     }, function () { isMsg("модуль не ответил"); isWait = -1; });

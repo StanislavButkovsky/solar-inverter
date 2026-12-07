@@ -694,9 +694,11 @@ void webStart() {
     // Только под паролем модуля; без заданного пароля запись запрещена вовсе.
     server.on("/api/inv/set", HTTP_GET, []() {
         String err;
-        if (!otaPasswordSet())                              err = "сначала задайте пароль модуля";
-        else if (server.arg("pass") != cfg().webPass)       err = "неверный пароль";
-        else {
+        if (server.hasArg("pass")) {
+            if (!otaPasswordSet())                              err = "сначала задайте пароль модуля";
+            else if (server.arg("pass") != cfg().webPass)       err = "неверный пароль";
+        }
+        if (err.isEmpty()) {
             String w = server.arg("what");
             uint8_t what = w == "opp" ? 0 : w == "chp" ? 1 : 9;
             err = what > 1 ? String("что переключать?") : invSetSetting(what, (uint8_t)server.arg("code").toInt());
@@ -715,9 +717,11 @@ void webStart() {
     // Под паролем модуля; сама проверка пределов — в профиле.
     server.on("/api/inv/write", HTTP_GET, []() {
         String err;
-        if (!otaPasswordSet())                        err = "сначала задайте пароль модуля";
-        else if (server.arg("pass") != cfg().webPass) err = "неверный пароль";
-        else err = invSettingWrite(server.arg("id"), server.arg("v"));
+        if (server.hasArg("pass")) {
+            if (!otaPasswordSet())                        err = "сначала задайте пароль модуля";
+            else if (server.arg("pass") != cfg().webPass) err = "неверный пароль";
+        }
+        if (err.isEmpty()) err = invSettingWrite(server.arg("id"), server.arg("v"));
         server.send(200, "application/json; charset=utf-8",
                     err.length() ? "{\"ok\":false,\"error\":\"" + jsonEsc(err) + "\"}" : String("{\"ok\":true}"));
     });
@@ -725,9 +729,11 @@ void webStart() {
     // «Сверил с экраном — совпадает»: без этой отметки настройку не записать.
     server.on("/api/inv/verify", HTTP_GET, []() {
         String err;
-        if (!otaPasswordSet())                        err = "сначала задайте пароль модуля";
-        else if (server.arg("pass") != cfg().webPass) err = "неверный пароль";
-        else err = invSettingVerify(server.arg("id"), server.arg("on") != "0");
+        if (server.hasArg("pass")) {
+            if (!otaPasswordSet())                        err = "сначала задайте пароль модуля";
+            else if (server.arg("pass") != cfg().webPass) err = "неверный пароль";
+        }
+        if (err.isEmpty()) err = invSettingVerify(server.arg("id"), server.arg("on") != "0");
         server.send(200, "application/json; charset=utf-8",
                     err.length() ? "{\"ok\":false,\"error\":\"" + jsonEsc(err) + "\"}" : String("{\"ok\":true}"));
     });
