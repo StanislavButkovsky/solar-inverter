@@ -1819,8 +1819,14 @@ function render(s) {
   // Прогноз — по среднему току за ~3 минуты, до порога «батарея разряжена»:
   // ниже него инвертор всё равно отключит нагрузку, считать до нуля — обман.
   var eta = "";
-  if (b.eta && l.fresh) eta = b.iAvg < 0 ? "хватит примерно на " + dur(b.eta) + (b.low ? " (до " + b.low + " %)" : "")
-                                         : "до полного примерно " + dur(b.eta);
+  if (b.eta && l.fresh) {
+    var etaText = b.iAvg < 0 ? "хватит примерно на " + dur(b.eta) + (b.low ? " (до " + b.low + " %)" : "")
+                             : "до полного примерно " + dur(b.eta);
+    // Время до разряда: текущее время + ETA
+    var etaDate = new Date(Date.now() + b.eta * 1000);
+    var etaTime = two(etaDate.getHours()) + ":" + two(etaDate.getMinutes());
+    eta = etaText + " · ссядет в " + etaTime;
+  }
   $("soceta").innerHTML = eta;
   // Свой счёт платы — крупно; что думает сама BMS — строкой ниже.
   var bl = [];
