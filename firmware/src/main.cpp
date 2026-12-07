@@ -32,6 +32,7 @@
 #include "battlife.h"
 #include "battsoc.h"
 #include "pace.h"
+#include "mqtt.h"
 #if defined(USB_PROBE)
 #include "usb_probe.h"
 #endif
@@ -111,6 +112,7 @@ void setup() {
     paceStart();              // BMS батарей по RS485 (HS35), если подключена
     tgStart();
     smsStart();               // модем SIM800L — SMS, если подключён (только S3)
+    mqttStart();
 #if defined(USB_PROBE)
     // Сборка разведки (esp32s3-probe): USB инвертора обслуживает не опрос,
     // а разведка — она опознаёт устройство и сохраняет отчёт в NVS.
@@ -138,5 +140,6 @@ void loop() {
     schedLoop();
     battLoop();
     battSocLoop();
+    mqttLoop();
     delay(2);
 }

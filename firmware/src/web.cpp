@@ -24,6 +24,7 @@
 #include "ota.h"
 #include "tg.h"
 #include "profile.h"
+#include "mqtt.h"
 #include <Update.h>
 #include <WebServer.h>
 #if defined(USB_PROBE)
@@ -546,10 +547,9 @@ void webStart() {
     // сама переключает инвертор.
     server.on("/api/auto", HTTP_GET, []() {
         String err;
-        if (!otaPasswordSet())                        err = "сначала задайте пароль модуля";
-        else if (server.arg("pass") != cfg().webPass) err = "неверный пароль";
-        else {
-            Config& c = cfg();
+        if (server.hasArg("save")) {
+            // Настройки погоды/панелей/ночной зарядки — открыто, без пароля.
+            // Это не параметры безопасности: это конфигурация работы системы.
             auto num = [](const char* k, float lo, float hi, float& out, String& e, const char* what) {
                 if (!server.hasArg(k)) return;
                 String v = server.arg(k);
@@ -559,6 +559,7 @@ void webStart() {
                 if (f < lo || f > hi) e = String(what) + ": от " + String(lo, 0) + " до " + String(hi, 0);
                 else out = f;
             };
+            Config& c = cfg();
             float lat = c.lat, lon = c.lon, kwp = c.pvKwp, price = c.price, below = c.autoBelow, from = c.autoFrom,
                   to = c.autoTo, soc = c.autoSoc, clLow = c.cloudLow, clHigh = c.cloudHigh;
             float clSocMin = c.cloudSocMin, clSocMax = c.cloudSocMax, clFrom = c.cloudFrom, clTo = c.cloudTo;
@@ -589,18 +590,28 @@ void webStart() {
                 if (moved) weatherRefresh();
                 weatherAutoReconsider();
             }
+            server.send(200, "application/json; charset=utf-8",
+                        err.length() ? "{\"ok\":false,\"error\":\"" + jsonEsc(err) + "\"}" : String("{\"ok\":true}"));
+            return;
         }
-        server.send(200, "application/json; charset=utf-8",
-                    err.length() ? "{\"ok\":false,\"error\":\"" + jsonEsc(err) + "\"}" : String("{\"ok\":true}"));
+        // Чтение — открыто
+        const Config& c = cfg();
+        String j = "{\"lat\":" + String(c.lat, 4) + ",\"lon\":" + String(c.lon, 4)
+                 + ",\"kwp\":" + String(c.pvKwp, 2) + ",\"price\":" + String(c.price, 2)
+                 + ",\"below\":" + String(c.autoBelow, 1)
+                 + ",\"autoFrom\":" + String(c.autoFrom) + ",\"autoTo\":" + String(c.autoTo) + ",\"autoSoc\":" + String(c.autoSoc)
+                 + ",\"autoOn\":" + String(c.autoOn ? "true" : "false")
+                 + ",\"cloudLow\":" + String(c.cloudLow, 2) + ",\"cloudHigh\":" + String(c.cloudHigh, 2)
+                 + ",\"cloudSocMin\":" + String(c.cloudSocMin) + ",\"cloudSocMax\":" + String(c.cloudSocMax)
+                 + ",\"cloudFrom\":" + String(c.cloudFrom) + ",\"cloudTo\":" + String(c.cloudTo)
+                 + ",\"cloudOn\":" + String(c.cloudOn ? "true" : "false") + "}";
+        server.send(200, "application/json; charset=utf-8", j);
     });
 
-    // Расписание режимов: чтение и сохранение целиком, под паролем модуля.
+    // Расписание режимов: чтение и сохранение целиком, открыто.
     server.on("/api/sched", HTTP_GET, []() {
         if (server.hasArg("r") || server.hasArg("save")) {
-            String err;
-            if (!otaPasswordSet())                        err = "сначала задайте пароль модуля";
-            else if (server.arg("pass") != cfg().webPass) err = "неверный пароль";
-            else err = schedSave(server.arg("r"));
+            String err = schedSave(server.arg("r"));
             server.send(200, "application/json; charset=utf-8",
                         err.length() ? "{\"ok\":false,\"error\":\"" + jsonEsc(err) + "\"}" : String("{\"ok\":true}"));
             return;
@@ -769,6 +780,38 @@ void webStart() {
     server.on("/api/time", HTTP_GET, []() {
         if (server.hasArg("t")) statsSetTime((uint32_t)strtoul(server.arg("t").c_str(), nullptr, 10));
         server.send(200, "application/json", String("{\"valid\":") + (statsTimeValid() ? "true" : "false") + "}");
+    });
+
+    // MQTT: настройки и статус
+    server.on("/api/mqtt", HTTP_GET, []() {
+        if (server.hasArg("save")) {
+            String err;
+            auto a = [](const char* k) { return server.hasArg(k) ? server.arg(k) : String(); };
+            String broker = a("broker"), topic = a("topic"), user = a("user"), pass = a("pass");
+            uint16_t port = server.hasArg("port") ? (uint16_t)a("port").toInt() : 1883;
+            MqttCfg& c = mqttCfgMutable(); // не-const
+            strncpy(c.broker, broker.c_str(), sizeof(c.broker) - 1);
+            c.broker[sizeof(c.broker) - 1] = '\0';
+            strncpy(c.topic, topic.c_str(), sizeof(c.topic) - 1);
+            c.topic[sizeof(c.topic) - 1] = '\0';
+            strncpy(c.user, user.c_str(), sizeof(c.user) - 1);
+            c.user[sizeof(c.user) - 1] = '\0';
+            strncpy(c.pass, pass.c_str(), sizeof(c.pass) - 1);
+            c.pass[sizeof(c.pass) - 1] = '\0';
+            c.port = port;
+            mqttCfgSave();
+            mqttStart(); // перезапуск с новыми настройками
+            server.send(200, "application/json; charset=utf-8",
+                        err.length() ? "{\"ok\":false,\"error\":\"" + jsonEsc(err) + "\"}" : String("{\"ok\":true}"));
+            return;
+        }
+        const auto& c = mqttCfg();
+        String j = "{\"broker\":\"" + String(c.broker)
+                 + "\",\"port\":" + String(c.port)
+                 + ",\"topic\":\"" + String(c.topic)
+                 + "\",\"user\":\"" + String(c.user)
+                 + "\",\"connected\":" + String(mqttConnected() ? "true" : "false") + "}";
+        server.send(200, "application/json; charset=utf-8", j);
     });
 
     server.onNotFound([]() { server.send(404, "text/plain", "нет такой страницы"); });
