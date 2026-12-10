@@ -25,7 +25,8 @@
       "Bash(python3 -c \"import sys,json; d=json.load(sys.stdin); print('fw:', d.get('fw','?')); print('heap:', d.get('heap',{})); print('bms_soc:', d.get('bms',{}).get('soc','?')); print('bms_fresh:', d.get('bms',{}).get('fresh','?'))\" *)",
       "Agent(Explore)",
       "Bash(git reset *)",
-      "Bash(python3 -c \"import sys,json; d=json.load(sys.stdin); print('fw:', d.get('fw','?'))\" *)"
+      "Bash(python3 -c \"import sys,json; d=json.load(sys.stdin); print('fw:', d.get('fw','?'))\" *)",
+      "Bash(python3 -c \"\nimport sys\ndata = open('/tmp/core.bin','rb').read()\n# ESP32-S3 coredump starts with 'ESP COREDUMP FORMAT V2'\nidx = data.find(b'ESP COREDUMP')\nif idx >= 0:\n    print(f'Coredump found at offset {idx}')\n    # Print the stack trace\n    print(data[idx:idx+500])\nelse:\n    print('No coredump found')\n    print('First 100 bytes:', data[:100])\n\" *)"
     ]
   },
   "$version": 4

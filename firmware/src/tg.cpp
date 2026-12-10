@@ -229,27 +229,6 @@ static String weekText() {
     return periodText("📅 Неделя " + dm(d - 6) + "–" + dm(d), d - 6, d, d - 13, d - 7, "прошлая неделя");
 }
 
-// Сводка за вчера — полный день данных.
-static String yesterdayText() {
-    uint32_t d = statsDay();
-    if (!d) return "Сводки нет: у модуля нет точного времени.";
-    uint32_t y = d - 1;
-    StatSum s;
-    if (!statsSum(y, y, s)) return "Сводки за вчера нет: данных ещё нет.";
-    String r = "🌅 Вчера (" + dm(y) + ")\n";
-    r += "солнце: " + kwh(s.pvWh) + "\n";
-    r += "из сети: " + kwh(s.gridWh) + "\n";
-    r += "нагрузка: " + kwh(s.loadWh) + "\n";
-    if (s.pvFcWh > 0) r += "прогноз был " + kwh(s.pvFcWh) + " — факт " + String((int)lroundf(s.pvWh / s.pvFcWh * 100)) + " %\n";
-    if (cfg().price > 0) r += "экономия: ≈ " + String((int)lroundf(s.pvWh / 1000 * cfg().price)) + " ₽\n";
-    r += "без сети: " + (s.outages ? dur(s.outageS) + ", " + String(s.outages) + " раз" : String("не было")) + "\n";
-    if (s.socDays) r += "мин заряд: " + String(100 - s.socMinSum / s.socDays) + " %\n";
-    float cover = s.dataS / 86400.0f;
-    if (cover < 23.5f) r += "⚠️ данные за " + String(cover, 1) + " ч из 24 — неполные\n";
-    r.trim();
-    return r;
-}
-
 // full: за прошлый календарный месяц целиком (сводка 1-го числа);
 // иначе — с начала этого месяца против тех же дней прошлого.
 static String monthText(bool full) {
@@ -657,7 +636,6 @@ static void handle(uint8_t ch, WiFiClientSecure& cli, const String& chat, String
     else if (cmd == "/week")    { s_reportCh = ch; s_reportReq = 1; }
     else if (cmd == "/month")   { s_reportCh = ch; s_reportReq = 2; }
     else if (cmd == "/battery") { s_reportCh = ch; s_reportReq = 3; }
-    else if (cmd == "/yesterday") send(ch, cli, chat, yesterdayText());
     else if (cmd == "/cells")   send(ch, cli, chat, paceText());
     else if ((cmd == "/backup" || cmd == "/csv") && ch != CH_TG)
         send(ch, cli, chat, "Файлы бот присылает только в Telegram. Таблица статистики и резервная копия есть "
@@ -1046,12 +1024,6 @@ void tgLoop() {
         struct tm lt;
         gmtime_r(&loc, &lt);
         int32_t day = loc / 86400;
-        // Утренняя сводка за вчера — в 09:00
-        static int32_t morningDay = -1;
-        if (lt.tm_hour == 9 && day != morningDay) {
-            morningDay = day;
-            tgNotify(yesterdayText());
-        }
         if (lt.tm_hour == 21 && day != summaryDay) {
             summaryDay = day;
             tgNotify(todayText());
