@@ -139,21 +139,6 @@ uint32_t statsDay() { return s_bound ? s_day.day : 0; }
 
 static void dayAt(uint32_t d, DayRec& r);
 
-// Прогноз/факт для API: прочитать день N дней назад
-uint32_t statsDayAt(int daysAgo) {
-    uint32_t d = statsDay();
-    if (!d) return 0;
-    if (daysAgo < 0) return 0;  // будущее — пока не считаем
-    return d - (uint32_t)daysAgo;
-}
-
-void statsDayRec(uint32_t day, float& pvWh, float& pvFcWh) {
-    DayRec r;
-    dayAt(day, r);
-    pvWh = r.pvWh / 1000.0f;
-    pvFcWh = r.pvFcWh / 1000.0f;
-}
-
 // Состав нагрузки: сколько её энергии дали солнце, батарея и сеть. Каждую
 // секунду, как полоса подмешивания на дашборде: солнце первым (сколько его
 // хватает на нагрузку), потом батарея (её разряд по току BMS), остаток — сеть,

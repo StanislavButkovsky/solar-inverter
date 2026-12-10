@@ -707,30 +707,6 @@ void webStart() {
         server.send(200, "application/json; charset=utf-8", j);
     });
 
-    // Прогноз vs факт за последние N дней (по умолчанию 7)
-    server.on("/api/pv/forecast", HTTP_GET, []() {
-        int n = server.hasArg("n") ? server.arg("n").toInt() : 7;
-        if (n < 1) n = 1;
-        if (n > 30) n = 30;
-        String j = "[";
-        for (int i = 0; i < n; i++) {
-            if (i) j += ",";
-            uint32_t d = statsDayAt(-i);
-            if (!d) { j += "{\"d\":\"?\",\"fc\":null,\"act\":null}"; continue; }
-            float pvWh, pvFcWh;
-            statsDayRec(d, pvWh, pvFcWh);
-            time_t t = (time_t)d * 86400;
-            struct tm lt;
-            gmtime_r(&t, &lt);
-            String date = String(lt.tm_mday) + "." + String(lt.tm_mon + 1);
-            j += "{\"d\":\"" + date +
-                 "\",\"fc\":" + String(pvFcWh, 1) +
-                 ",\"act\":" + String(pvWh, 1) + "}";
-        }
-        j += "]";
-        server.send(200, "application/json; charset=utf-8", j);
-    });
-
     // Переключение настроек инвертора: what=opp|chp, code — из сверенных.
     // Только под паролем модуля; без заданного пароля запись запрещена вовсе.
     server.on("/api/inv/set", HTTP_GET, []() {
