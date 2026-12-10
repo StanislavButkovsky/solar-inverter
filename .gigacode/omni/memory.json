@@ -1,0 +1,117 @@
+{
+ "schemaVersion": 1,
+ "files": {
+  "f499e000309ca35222fe3bbbe": {
+   "fileId": "f499e000309ca35222fe3bbbe",
+   "rootFileId": "f499e000309ca35222fe3bbbe",
+   "fileRef": "/home/andrey/.gigacode/tmp/clipboard/clipboard-1796036813975-fb316452-e844-430e-a6e5-1d6d472c24da.png",
+   "origin": "user",
+   "currentVersionId": "v1242cc047f621703b9fe5f69",
+   "createdAt": "2026-11-30T11:07:11.581Z"
+  },
+  "fe516cfcc41e2cf44cd1d96f0": {
+   "fileId": "fe516cfcc41e2cf44cd1d96f0",
+   "rootFileId": "fe516cfcc41e2cf44cd1d96f0",
+   "fileRef": "/home/andrey/.gigacode/tmp/clipboard/clipboard-1796047976948-9166437e-54b0-4cf2-b2a4-7af9a60724b7.png",
+   "origin": "user",
+   "currentVersionId": "v80a41ef14581bb94cfe14397",
+   "createdAt": "2026-11-30T14:13:39.338Z"
+  },
+  "feca2b4382c344318e3b0f452": {
+   "fileId": "feca2b4382c344318e3b0f452",
+   "rootFileId": "feca2b4382c344318e3b0f452",
+   "fileRef": "/home/andrey/.gigacode/tmp/clipboard/clipboard-1796050510967-ba5cfa25-e093-4530-98f8-979df18a97cb.png",
+   "origin": "user",
+   "currentVersionId": "vf99a2cbb101371a37cd9231d",
+   "createdAt": "2026-11-30T14:55:24.754Z"
+  },
+  "f62ec56d3f2bdf6ffdde9588d": {
+   "fileId": "f62ec56d3f2bdf6ffdde9588d",
+   "rootFileId": "f62ec56d3f2bdf6ffdde9588d",
+   "fileRef": "/home/andrey/.gigacode/tmp/clipboard/clipboard-1796655543211-85ae8f76-5b45-4e43-81d0-8efe03badc4b.png",
+   "origin": "user",
+   "currentVersionId": "v3443d7d8ce026b9ce91a78db",
+   "createdAt": "2026-12-07T14:59:10.984Z"
+  }
+ },
+ "versions": {
+  "v1242cc047f621703b9fe5f69": {
+   "fileVersionId": "v1242cc047f621703b9fe5f69",
+   "fileId": "f499e000309ca35222fe3bbbe",
+   "sha256": "c834c18e709eb2b208fb87049049093ee603f05a34d67e52dda12f7f92cf979c",
+   "mediaType": "image",
+   "metadata": {},
+   "sizeBytes": 369705,
+   "mimeType": "image/png",
+   "source": {
+    "protocol": "local",
+    "locator": "clipboard-1796036813975-fb316452-e844-430e-a6e5-1d6d472c24da.png"
+   },
+   "recognition": {
+    "ingestionConfigHash": "20ec8679559ba3d1bbcb7162ba2cc10b1f61777429883972b3834913961ff155",
+    "detectorVersion": "gigacode-static-image-sniff-and-decode/1",
+    "probeStatus": "partial"
+   },
+   "createdAt": "2026-11-30T11:07:11.581Z"
+  },
+  "v80a41ef14581bb94cfe14397": {
+   "fileVersionId": "v80a41ef14581bb94cfe14397",
+   "fileId": "fe516cfcc41e2cf44cd1d96f0",
+   "sha256": "2f4fc266f0566a14feb9566faa42b80d9d1ff3206bec3ebb60f27e96e46b9cdc",
+   "mediaType": "image",
+   "metadata": {},
+   "sizeBytes": 124148,
+   "mimeType": "image/png",
+   "source": {
+    "protocol": "local",
+    "locator": "clipboard-1796047976948-9166437e-54b0-4cf2-b2a4-7af9a60724b7.png"
+   },
+   "recognition": {
+    "ingestionConfigHash": "20ec8679559ba3d1bbcb7162ba2cc10b1f61777429883972b3834913961ff155",
+    "detectorVersion": "gigacode-static-image-sniff-and-decode/1",
+    "probeStatus": "partial"
+   },
+   "createdAt": "2026-11-30T14:13:39.338Z"
+  },
+  "vf99a2cbb101371a37cd9231d": {
+   "fileVersionId": "vf99a2cbb101371a37cd9231d",
+   "fileId": "feca2b4382c344318e3b0f452",
+   "sha256": "79a952d2fbf53a4d253e1f9f0e2926a0085fe81f975e9f2cf6e5b9af0b9aa72b",
+   "mediaType": "image",
+   "metadata": {},
+   "sizeBytes": 145853,
+   "mimeType": "image/png",
+   "source": {
+    "protocol": "local",
+    "locator": "clipboard-1796050510967-ba5cfa25-e093-4530-98f8-979df18a97cb.png"
+   },
+   "recognition": {
+    "ingestionConfigHash": "20ec8679559ba3d1bbcb7162ba2cc10b1f61777429883972b3834913961ff155",
+    "detectorVersion": "gigacode-static-image-sniff-and-decode/1",
+    "probeStatus": "partial"
+   },
+   "createdAt": "2026-11-30T14:55:24.754Z"
+  },
+  "v3443d7d8ce026b9ce91a78db": {
+   "fileVersionId": "v3443d7d8ce026b9ce91a78db",
+   "fileId": "f62ec56d3f2bdf6ffdde9588d",
+   "sha256": "309d113942dfac35fbd6a7e69266f02187fe3f534116dd0f569e588a6add4c73",
+   "mediaType": "image",
+   "metadata": {},
+   "sizeBytes": 213083,
+   "mimeType": "image/png",
+   "source": {
+    "protocol": "local",
+    "locator": "clipboard-1796655543211-85ae8f76-5b45-4e43-81d0-8efe03badc4b.png"
+   },
+   "recognition": {
+    "ingestionConfigHash": "20ec8679559ba3d1bbcb7162ba2cc10b1f61777429883972b3834913961ff155",
+    "detectorVersion": "gigacode-static-image-sniff-and-decode/1",
+    "probeStatus": "partial"
+   },
+   "createdAt": "2026-12-07T14:59:10.984Z"
+  }
+ },
+ "executions": {},
+ "entries": {}
+}
