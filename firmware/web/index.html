@@ -1154,6 +1154,13 @@ body.light pre.rep { background: #f2f4f8; }
         <div id="wx_tip" class="sub" style="margin-top:8px">нажмите на столбик</div>
       </div>
 
+      <!-- Прогноз vs факт за 7 дней -->
+      <div style="margin-top:20px">
+        <h2>Прогноз vs факт, кВт·ч</h2>
+        <svg id="wx_forecast" style="height:140px;width:100%" viewBox="0 0 400 140"></svg>
+        <div id="wx_fc_tip" class="sub" style="margin-top:8px">наведите на столбик</div>
+      </div>
+
       <!-- Ночная зарядка -->
       <div style="margin-top:20px">
         <h2>Ночная зарядка</h2>
@@ -2803,6 +2810,9 @@ function wxLoad() {
 
     // Почасовой график
     wxHourlyDraw();
+
+    // Прогноз vs факт
+    wxForecastDraw();
   });
 }
 function wxHourlyDraw() {
@@ -2900,6 +2910,84 @@ function wxHourlyDraw() {
     $("wx_tip").innerHTML = "ошибка загрузки данных";
   });
 }
+
+function wxForecastDraw() {
+  get("/api/pv/forecast", function (data) {
+    if (!data || !data.length) {
+      $("wx_fc_tip").innerHTML = "нет данных прогноза";
+      return;
+    }
+    var svg = $("wx_forecast");
+    if (!svg) return;
+    var W = 400, H = 140;
+    var padT = 20, padB = 30, padL = 45;
+    var chartW = W - padL - 10;
+    var chartH = H - padT - padB;
+
+    var maxVal = 0;
+    for (var i = 0; i < data.length; i++) {
+      if (data[i].fc !== null && data[i].fc > maxVal) maxVal = data[i].fc;
+      if (data[i].act !== null && data[i].act > maxVal) maxVal = data[i].act;
+    }
+    if (maxVal <= 0) maxVal = 10;
+    maxVal = Math.ceil(maxVal / 2) * 2;
+
+    var html = '';
+
+    for (var p = 4; p >= 0; p--) {
+      var y = padT + chartH * (1 - p / 4);
+      html += '<line x1="' + padL + '" y1="' + y + '" x2="' + W + '" y2="' + y + '" stroke="#262c38" stroke-width="1"/>';
+      html += '<text x="' + (padL - 5) + '" y="' + (y + 3) + '" fill="#8a93a5" font-size="9" text-anchor="end">' + Math.round(maxVal * p / 4) + '</text>';
+    }
+
+    var groupW = chartW / data.length;
+    var barW = Math.min(groupW * 0.35, 20);
+    var gap = 3;
+
+    for (var i = 0; i < data.length; i++) {
+      var gx = padL + i * groupW + groupW / 2;
+
+      if (data[i].fc !== null) {
+        var fh = (data[i].fc / maxVal) * chartH;
+        html += '<rect x="' + (gx - barW - gap / 2) + '" y="' + (padT + chartH - fh) +
+                '" width="' + barW + '" height="' + fh + '" fill="#c98222" rx="2" class="fc_bar" data-i="' + i + '" data-type="fc" style="cursor:pointer"/>';
+      }
+
+      if (data[i].act !== null) {
+        var ah = (data[i].act / maxVal) * chartH;
+        html += '<rect x="' + (gx + gap / 2) + '" y="' + (padT + chartH - ah) +
+                '" width="' + barW + '" height="' + ah + '" fill="#5794e4" rx="2" class="fc_bar" data-i="' + i + '" data-type="act" style="cursor:pointer"/>';
+      }
+
+      html += '<text x="' + gx + '" y="' + (H - 5) + '" fill="#8a93a5" font-size="9" text-anchor="middle">' + data[i].d + '</text>';
+    }
+
+    html += '<text x="' + (padL + 10) + '" y="14" fill="#c98222" font-size="10">■ прогноз</text>';
+    html += '<text x="' + (padL + 80) + '" y="14" fill="#5794e4" font-size="10">■ факт</text>';
+
+    svg.innerHTML = html;
+
+    var bars = svg.querySelectorAll('.fc_bar');
+    for (var b = 0; b < bars.length; b++) {
+      (function (el, idx, type) {
+        el.addEventListener('mouseenter', function () {
+          el.setAttribute('fill', '#f0a83c');
+          var d = data[idx];
+          var fc = d.fc !== null ? d.fc.toFixed(1) + ' кВт·ч' : '—';
+          var act = d.act !== null ? d.act.toFixed(1) + ' кВт·ч' : '—';
+          $("wx_fc_tip").innerHTML = d.d + ': прогноз ' + fc + ', факт ' + act;
+        });
+        el.addEventListener('mouseleave', function () {
+          el.setAttribute('fill', type === 'fc' ? '#c98222' : '#5794e4');
+          $("wx_fc_tip").innerHTML = 'наведите на столбик';
+        });
+      }(bars[b], parseInt(bars[b].getAttribute('data-i')), bars[b].getAttribute('data-type')));
+    }
+  }, function () {
+    $("wx_fc_tip").innerHTML = "ошибка загрузки данных";
+  });
+}
+
 // Единая кнопка «Сохранить всё» внизу страницы.
 // Шлёт /api/auto (все параметры) и /api/sched (расписание) одним вызовом.
 // Отправляет только непустые поля — так можно менять любую подгруппу отдельно.
