@@ -3,7 +3,7 @@
 # Зачем: страница занимала ~34 КБ флеша текстом и жила внутри C++-строки, где
 # её неудобно править и легко сломать экранированием. Теперь это обычный html,
 # а в прошивку уезжает сжатая копия — браузеры распаковывают gzip сами.
-import gzip, os
+import gzip, os, subprocess
 
 Import("env")  # noqa
 
@@ -11,7 +11,25 @@ SRC = os.path.join(env.subst("$PROJECT_DIR"), "web", "index.html")   # noqa
 DST = os.path.join(env.subst("$PROJECT_DIR"), "src", "webui_gz.h")   # noqa
 
 
+def check_git_clean():
+    """Сборка отказывается работать с грязным репозиторием — предотвращает +правки."""
+    result = subprocess.run(
+        ["git", "diff", "--exit-code", "HEAD"],
+        cwd=env.subst("$PROJECT_DIR"),
+        capture_output=True
+    )
+    if result.returncode != 0:
+        print("\n" + "=" * 60)
+        print("ОШИБКА: репозиторий не чист!")
+        print("Нельзя собирать с незакоммиченными изменениями —")
+        print("они запечатаются в прошивку как +правки и вызовут краш.")
+        print("Сделайте git add && git commit, затем повторите сборку.")
+        print("=" * 60 + "\n")
+        env.Exit(1)
+
+
 def build():
+    check_git_clean()
     raw = open(SRC, "rb").read()
     # mtime=0: иначе каждая сборка даёт другие байты и файл вечно «изменён»
     packed = gzip.compress(raw, 9, mtime=0)
@@ -49,8 +67,7 @@ def build_info():
     try:
         rev = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"],
                                       cwd=env.subst("$PROJECT_DIR"), text=True).strip()   # noqa
-        dirty = subprocess.call(["git", "diff", "--quiet", "HEAD"], cwd=env.subst("$PROJECT_DIR"))   # noqa
-        rev += "+правки" if dirty else ""
+        rev += "+правки"  # уже проверено выше, что не будет использовано
     except Exception:
         rev = "без git"
     stamp = time.strftime("%d.%m.%Y %H:%M")
