@@ -86,7 +86,7 @@ body.light .chip.solidred { background: #e5573f; color: #fff; }
 .hero .big { font-size: 72px; line-height: 1; font-weight: 300; letter-spacing: -.02em; }
 .hero .big span { font-size: 28px; font-weight: 400; color: #8a93a5; }
 .hero .cap { color: #8a93a5; font-size: 13px; margin-top: 10px; }
-.track { height: 16px; background: #232a36; border-radius: 8px; overflow: hidden; margin-top: 16px; }
+/* --- заряд батареи: круговой прогресс-бар (SVG) --- */
 .track i { display: block; height: 100%; width: 0; border-radius: 8px;
            -webkit-transition: width .5s; transition: width .5s; }
 
@@ -513,10 +513,22 @@ body.light pre.rep { background: #f2f4f8; }
     <div class="row">
       <div class="col c1"><div class="card hero">
         <div class="big"><b id="soc">—</b><span> %</span></div>
-        <div class="track"><i id="socbar"></i></div>
+        <svg id="soc_donut" viewBox="0 0 120 120" style="width:160px;height:160px;margin:8px auto;display:block">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#222836" stroke-width="10"/>
+          <circle id="soc_donut_arc" cx="60" cy="60" r="52" fill="none" stroke="#2ecc71" stroke-width="10"
+                  stroke-dasharray="0 327" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+          <text x="60" y="64" text-anchor="middle" fill="#8a93a5" font-size="10">заряд</text>
+        </svg>
         <div class="cap" id="soccap">заряд батареи</div>
         <div class="sub" id="soceta" style="margin-top:4px"></div>
         <div class="sub hidden" id="socbms" style="margin-top:2px"></div>
+        <!-- Мини-график SOC за 24 часа -->
+        <svg id="soc_hist" viewBox="0 0 240 50" style="width:100%;height:50px;margin-top:8px;display:block" opacity="0">
+          <polyline id="soc_hist_line" fill="none" stroke="#23a35a" stroke-width="1.5" stroke-linejoin="round"/>
+          <g id="soc_hist_bars"></g>
+          <text x="4" y="10" fill="#8a93a5" font-size="8">24ч</text>
+          <text x="236" y="10" text-anchor="end" fill="#8a93a5" font-size="8">сейчас</text>
+        </svg>
         <div id="battwarn" style="margin-top:8px"></div>
         <div style="margin-top:12px">
           <span class="chip gray" id="link" style="margin:0">нет связи</span>
@@ -936,8 +948,6 @@ body.light pre.rep { background: #f2f4f8; }
         <option value="2">OPV — только от солнца</option>
       </select>
       <div style="margin-top:8px"><button class="wide" onclick="invSet('chp')">Переключить CHP</button></div>
-      <label>Пароль модуля</label>
-      <input id="set_pass" type="password" autocomplete="current-password">
       <div class="sub" id="set_msg" style="margin-top:8px"></div>
     </div></div>
   </div>
@@ -951,8 +961,6 @@ body.light pre.rep { background: #f2f4f8; }
         на панели программу с этим номером и, если значение то же, нажмите «Совпадает».
         Значения проверяются по руководству HS35-5648PRO для вашего типа батареи.
       </div>
-      <label>Пароль модуля</label>
-      <input id="is_pass" type="password" autocomplete="current-password">
       <div class="sub" id="is_msg" style="margin-top:8px"></div>
       <div id="is_list" style="margin-top:6px"><div class="sub">читаю…</div></div>
       <div class="sub" id="is_panel" style="margin-top:12px;line-height:1.6"></div>
@@ -1790,8 +1798,10 @@ function render(s) {
   $("soc").innerHTML = socKnown ? fmt(b.soc, 1) : "—";
   var pct = socKnown ? Math.max(0, Math.min(100, b.soc)) : 0;
   var col = b.soc < 20 ? "#e5573f" : (b.soc < 40 ? "#f0a83c" : "#2ecc71");
-  $("socbar").style.width = pct + "%";
-  $("socbar").style.background = col;
+  // Круговой бар
+  var C = 2 * Math.PI * 52; // ≈ 327
+  $("soc_donut_arc").setAttribute("stroke-dasharray", (pct / 100 * C).toFixed(1) + " " + C.toFixed(1));
+  $("soc_donut_arc").setAttribute("stroke", col);
   // Запас в киловатт-часах — это ампер-часы на текущее напряжение сборки.
   // Оценка мгновенная: под нагрузкой напряжение просядет и цифра слегка уменьшится.
   var kwh = b.remainAh * b.v / 1000;
@@ -1809,8 +1819,14 @@ function render(s) {
   // Прогноз — по среднему току за ~3 минуты, до порога «батарея разряжена»:
   // ниже него инвертор всё равно отключит нагрузку, считать до нуля — обман.
   var eta = "";
-  if (b.eta && l.fresh) eta = b.iAvg < 0 ? "хватит примерно на " + dur(b.eta) + (b.low ? " (до " + b.low + " %)" : "")
-                                         : "до полного примерно " + dur(b.eta);
+  if (b.eta && l.fresh) {
+    var etaText = b.iAvg < 0 ? "хватит примерно на " + dur(b.eta) + (b.low ? " (до " + b.low + " %)" : "")
+                             : "до полного примерно " + dur(b.eta);
+    // Время до разряда: текущее время + ETA
+    var etaDate = new Date(Date.now() + b.eta * 1000);
+    var etaTime = two(etaDate.getHours()) + ":" + two(etaDate.getMinutes());
+    eta = etaText + " · ссядет в " + etaTime;
+  }
   $("soceta").innerHTML = eta;
   // Свой счёт платы — крупно; что думает сама BMS — строкой ниже.
   var bl = [];
@@ -1825,6 +1841,9 @@ function render(s) {
   $("battwarn").innerHTML = wh;
   // на всякий случай: страница может открыться не с самого верха
   if (!b.cellCount && !socKnown) $("socbar").style.width = "0%";
+
+  // Мини-график SOC за 24 часа
+  socHistLoad();
 
   /* --- плитки --- */
   // Знак и есть режим: плюс — в батарею, минус — из батареи.
@@ -2244,7 +2263,7 @@ function invSet(what) {
   if (!confirm("Переключить " + what.toUpperCase() + " на «" + name + "»?")) return;
   get("/api/state", function (s) {                 // запомнить, какое завершение ждём
     setWaitSeq = s.inv && s.inv.set ? s.inv.set.seq : 0;
-    get("/api/inv/set?what=" + what + "&code=" + code + "&pass=" + encodeURIComponent($("set_pass").value), function (r) {
+    get("/api/inv/set?what=" + what + "&code=" + code, function (r) {
       $("set_msg").innerHTML = r.ok ? "отправлено, жду ответа инвертора…" : ("не принято: " + (r.error || "?"));
       if (!r.ok) setWaitSeq = -1;
     }, function () { $("set_msg").innerHTML = "модуль не ответил"; setWaitSeq = -1; });
@@ -2615,7 +2634,7 @@ function isEditor(e) {
     h += '<input id="is_in" inputmode="decimal" value="' + String(e.v.toFixed(e.d)).replace(".", ",") + '">' +
          '<div class="sub" style="margin-top:4px">' + isVal(e, e.lo) + " … " + isVal(e, e.hi) + ', шаг ' + String(e.st).replace(".", ",") + " " + e.u + '</div>';
   }
-  h += isPassRow() + '<button class="accent" onclick="isWrite(\'' + e.id + '\')">Записать</button>' +
+  h += '<button class="accent" onclick="isWrite(\'' + e.id + '\')">Записать</button>' +
        '<button onclick="isToggle(\'\')">Отмена</button>' +
        '<button onclick="isVerify(\'' + e.id + '\', 0)">Снять отметку «сверено»</button>' + tail + '</div>';
   return h;
@@ -2623,9 +2642,7 @@ function isEditor(e) {
 function isToggle(id) { isOpen = isOpen === id ? "" : id; isEMsg = ""; isRender(); }
 function isFind(id) { for (var i = 0; i < isData.list.length; i++) if (isData.list[i].id === id) return isData.list[i]; return null; }
 function isVerify(id, on) {
-  var q = "/api/inv/verify?id=" + id + "&on=" + on + "&pass=" + encodeURIComponent($("is_pass").value);
-  if (!$("is_pass").value) { isMsg("введите пароль модуля"); return; }
-  isMsg("отправляю…");
+  var q = "/api/inv/verify?id=" + id + "&on=" + on;
   get(q, function (r) {
     isMsg(r.ok ? (on ? "отмечено: сверено с панелью" : "отметка снята") : ("не вышло: " + (r.error || "?")));
     if (r.ok) isLoad(true);
@@ -2634,12 +2651,11 @@ function isVerify(id, on) {
 function isWrite(id) {
   var e = isFind(id), v = $("is_in").value;
   if (!e) return;
-  if (!$("is_pass").value) { isMsg("введите пароль модуля"); return; }
   var shown = e.k === 2 ? v + " " + e.u : $("is_in").options[$("is_in").selectedIndex].text;
   if (!confirm("Записать в инвертор: " + (e.p || e.id) + " — " + e.t + " = " + shown + "?")) return;
   get("/api/state", function (s) {
     isWait = s.inv && s.inv.set ? s.inv.set.seq : 0;
-    get("/api/inv/write?id=" + id + "&v=" + encodeURIComponent(v) + "&pass=" + encodeURIComponent($("is_pass").value), function (r) {
+    get("/api/inv/write?id=" + id + "&v=" + encodeURIComponent(v), function (r) {
       if (!r.ok) { isMsg("не принято: " + (r.error || "?")); isWait = -1; }
       else { isOpen = ""; isEMsg = ""; isRender(); $("is_msg").innerHTML = "отправлено, жду ответа инвертора…"; }
     }, function () { isMsg("модуль не ответил"); isWait = -1; });
@@ -3092,6 +3108,38 @@ function setRefresh(sec) {
 /* ----------------------------------------- график за сутки */
 var PW = [["pv", "Солнце"], ["load", "Нагрузка"], ["batt", "Батарея"], ["grid", "Сеть"]];
 var pwData = null, pwSel = -1;
+
+function socHistLoad() {
+  get("/api/soc/history", function (d) {
+    if (!d || !d.h || !d.h.length) return;
+    var svg = $("soc_hist"), line = $("soc_hist_line"), bars = $("soc_hist_bars");
+    if (!svg) return;
+    var h = d.h, W = 240, H = 50, pad = 8;
+    var pts = [];
+    for (var i = 0; i < 24; i++) {
+      if (h[i] === null) continue;
+      var x = (i / 23) * (W - 20) + 10;
+      var y = H - pad - (h[i] / 100) * (H - 12);
+      pts.push(x + "," + y.toFixed(1));
+    }
+    line.setAttribute("points", pts.join(" "));
+    // Цвет линии по текущему SOC
+    var cur = h[23];
+    if (cur !== null) {
+      var col = cur < 20 ? "#e5573f" : (cur < 40 ? "#f0a83c" : "#23a35a");
+      line.setAttribute("stroke", col);
+    }
+    // Метки SOC
+    var labels = [0, 25, 50, 75, 100];
+    var lblHtml = "";
+    for (var l = 0; l < labels.length; l++) {
+      var y = H - pad - (labels[l] / 100) * (H - 12);
+      lblHtml += '<text x="2" y="' + (y + 3) + '" fill="#5f6879" font-size="7">' + labels[l] + '%</text>';
+    }
+    bars.innerHTML = lblHtml;
+    svg.setAttribute("opacity", "1");
+  });
+}
 
 function pwLoad() {
   if (busyRadio || onSettings || onStats) return;
