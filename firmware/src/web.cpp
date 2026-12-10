@@ -755,6 +755,12 @@ void webStart() {
                     err.length() ? "{\"ok\":false,\"error\":\"" + jsonEsc(err) + "\"}" : String("{\"ok\":true}"));
     });
 
+    // USB-отчёт: ESP32-S3 без USB-HOST — всегда «недоступно».
+    server.on("/api/usb", HTTP_GET, []() {
+        server.send(200, "application/json; charset=utf-8",
+                    "{\"state\":\"unavailable\",\"report\":\"USB-HOST недоступен на ESP32-S3\"}");
+    });
+
     // Журнал обмена с инвертором и что профиль о нём узнал — текстом, для разбора.
 #if !defined(NO_BLE)
     // Журнал Bluetooth: поиски, кого услышали, подключения к батарее и донглу.
