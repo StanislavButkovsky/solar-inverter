@@ -707,6 +707,12 @@ void webStart() {
         server.send(200, "application/json; charset=utf-8", j);
     });
 
+    // Сброс статистики (без factory reset)
+    server.on("/api/stats/clear", HTTP_GET, []() {
+        statsClear();
+        server.send(200, "application/json; charset=utf-8", "{\"ok\":true}");
+    });
+
     // Переключение настроек инвертора: what=opp|chp, code — из сверенных.
     // Только под паролем модуля; без заданного пароля запись запрещена вовсе.
     server.on("/api/inv/set", HTTP_GET, []() {

@@ -727,6 +727,7 @@ body.light pre.rep { background: #f2f4f8; }
       плата сломается.
     </div></div>
     <a class="btn wide" href="/api/stats.csv" download>Скачать CSV</a>
+    <button class="btn wide" onclick="statsClear()" style="background:#663333;color:#ffcccc;margin-top:6px">Сбросить статистику</button>
   </div>
   </div><div class="col c1"><div class="card">
     <h2>Отключения сети</h2>
@@ -3275,6 +3276,18 @@ function barLabel(t, short) {
 }
 function metricVal(b) { return stM === "o" ? b.o : b[stM]; }
 function metricText(v) { return stM === "o" ? dur(v) : ("≈ " + kwh(v) + " кВт·ч"); }
+
+function statsClear() {
+  if (!confirm("Сбросить всю статистику? Это действие необратимо.")) return;
+  get("/api/stats/clear", function (r) {
+    if (r.ok) {
+      alert("Статистика сброшена");
+      stData = null; stLoad();
+    } else {
+      alert("Ошибка: " + (r.error || "?"));
+    }
+  }, function () { alert("модуль не ответил"); });
+}
 
 function stRange(r) {
   if (r === "custom" && !stFrom && stData && stData.from) { stFrom = stData.from; stTo = stData.to; }
