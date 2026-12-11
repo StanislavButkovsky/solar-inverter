@@ -64,7 +64,7 @@ void setup() {
     bootStart();
 
     // Включить core dump в NVS — для отладки крашей по WiFi
-    esp_core_dump_config_t core_cfg = {
+    esp_core_dump_cfg_t core_cfg = {
         .max_core_dump_size = 40960,  // 40 КБ — достаточно для ESP32-S3
     };
     esp_core_dump_init(&core_cfg);
