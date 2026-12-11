@@ -21,12 +21,26 @@ typedef struct {
 static esp_panic_info_t s_panicInfo;
 static bool s_panicSaved = false;
 
-static void panicHandler(const esp_panic_info_t* info) {
-    // Сохранить panic info
-    if (info) {
-        memcpy(&s_panicInfo, info, sizeof(s_panicInfo));
-    }
-    s_panicSaved = true;
+// Структура для shutdown handler
+typedef struct {
+    uint32_t reason;
+    uint32_t task;
+    uint32_t pc;
+    uint32_t excvaddr;
+    uint32_t backtrace[12];
+} crash_info_t;
+
+static crash_info_t s_crashInfo;
+static bool s_crashSaved = false;
+
+static void shutdownHandler(const char* fmt, ...) {
+    // Сохранить crash info
+    s_crashInfo.reason = 0;
+    s_crashInfo.task = 0;
+    s_crashInfo.pc = 0;
+    s_crashInfo.excvaddr = 0;
+    memset(s_crashInfo.backtrace, 0, sizeof(s_crashInfo.backtrace));
+    s_crashSaved = true;
 
     // Сохранить в LittleFS
     File f = LittleFS.open(CRASH_LOG, "w");
@@ -41,35 +55,32 @@ static void panicHandler(const esp_panic_info_t* info) {
         snprintf(header, sizeof(header),
             "time=%ld\n"
             "reason=%d\n"
-            "task=%s\n"
+            "task=%lu\n"
             "pc=0x%08lx\n"
             "excvaddr=0x%08lx\n"
             "backtrace=",
             (long)now,
-            (int)info->payload[0],      // reason
-            (const char*)info->payload[1],  // task name
-            (unsigned long)info->payload[2],  // pc
-            (unsigned long)info->payload[3]   // excvaddr
+            (int)s_crashInfo.reason,
+            (unsigned long)s_crashInfo.task,
+            (unsigned long)s_crashInfo.pc,
+            (unsigned long)s_crashInfo.excvaddr
         );
         f.print(header);
 
         // Сохранить стек (backtrace)
-        for (int i = 4; i < 24 && i < 16; i++) {
+        for (int i = 0; i < 12; i++) {
             f.print("0x");
-            f.print((unsigned long)info->payload[i], HEX);
+            f.print((unsigned long)s_crashInfo.backtrace[i], HEX);
             f.print(" ");
         }
         f.println();
         f.close();
     }
-
-    // Не вызывать default handler — система перезагрузится сама
-    // (ESP-IDF делает esp_restart после panic handler)
 }
 
 void crashInit() {
-    // Зарегистрировать panic handler
-    esp_register_panic_handler(panicHandler);
+    // Зарегистрировать shutdown handler для перехвата crash
+    esp_register_shutdown_handler(shutdownHandler);
 }
 
 // ------------------------------------------------------------------ check & send
@@ -111,7 +122,8 @@ void crashCheckAndSend() {
     int lineEnd = log.indexOf('\n', lineStart);
 
     while (lineEnd >= 0) {
-        String line = log.substring(lineStart, lineEnd).trim();
+        static String line = log.substring(lineStart, lineEnd);
+        line.trim();
         if (line.startsWith("time=")) timeStr = line.substring(5);
         else if (line.startsWith("reason=")) reasonStr = line.substring(7);
         else if (line.startsWith("task=")) taskStr = line.substring(5);
