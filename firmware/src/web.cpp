@@ -25,6 +25,7 @@
 #include "tg.h"
 #include "profile.h"
 #include "mqtt.h"
+#include "crash.h"
 #include <Update.h>
 #include <WebServer.h>
 #if defined(USB_PROBE)
