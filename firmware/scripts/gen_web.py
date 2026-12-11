@@ -67,7 +67,9 @@ def build_info():
     try:
         rev = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"],
                                       cwd=env.subst("$PROJECT_DIR"), text=True).strip()   # noqa
-        rev += "+правки"  # уже проверено выше, что не будет использовано
+        # build() уже проверила чистоту репозитория, но на всякий случай
+        dirty = subprocess.call(["git", "diff", "--quiet", "HEAD"], cwd=env.subst("$PROJECT_DIR"))   # noqa
+        rev += "+правки" if dirty else ""
     except Exception:
         rev = "без git"
     stamp = time.strftime("%d.%m.%Y %H:%M")
