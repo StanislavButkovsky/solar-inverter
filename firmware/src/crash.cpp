@@ -136,12 +136,12 @@ void crashCheckAndSend() {
         char timeBuf[32];
         snprintf(timeBuf, sizeof(timeBuf), "%02d.%02d %02d:%02d",
                  lt.tm_mday, lt.tm_mon + 1, lt.tm_hour, lt.tm_min);
-        msg += timeBuf + "\n";
+        msg += String(timeBuf) + "\n";
     }
 
     if (!reasonStr.isEmpty()) {
         int reason = reasonStr.toInt();
-        const char* reasonText = "неизвестно";
+        String reasonText = "неизвестно";
         switch (reason) {
             case 1:  reasonText = "Interruppt"; break;
             case 2:  reasonText = "Syscall"; break;
@@ -157,7 +157,7 @@ void crashCheckAndSend() {
             case 12: reasonText = "Double fault"; break;
             default: reasonText = "code " + String(reason); break;
         }
-        msg += "причина: " + String(reasonText) + "\n";
+        msg += "причина: " + reasonText + "\n";
     }
 
     if (!pcStr.isEmpty()) {
