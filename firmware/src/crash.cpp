@@ -33,7 +33,7 @@ typedef struct {
 static crash_info_t s_crashInfo;
 static bool s_crashSaved = false;
 
-static void shutdownHandler(const char* fmt, ...) {
+static void shutdownHandler() {
     // Сохранить crash info
     s_crashInfo.reason = 0;
     s_crashInfo.task = 0;
