@@ -33,6 +33,7 @@
 #include "battsoc.h"
 #include "pace.h"
 #include "mqtt.h"
+#include <esp_core_dump.h>
 #if defined(USB_PROBE)
 #include "usb_probe.h"
 #endif
@@ -61,6 +62,12 @@ void setup() {
     Serial.begin(115200);
     delay(300);
     bootStart();
+
+    // Включить core dump в NVS — для отладки крашей по WiFi
+    esp_core_dump_config_t core_cfg = {
+        .max_core_dump_size = 40960,  // 40 КБ — достаточно для ESP32-S3
+    };
+    esp_core_dump_init(&core_cfg);
 
     if (psramFound()) mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);   // до первого TLS
 

@@ -839,6 +839,12 @@ void webStart() {
 
     server.onNotFound([]() { server.send(404, "text/plain", "нет такой страницы"); });
 
+    server.on("/api/crash", HTTP_GET, []() {
+        String info = "Загрузите core dump через: esptool.py read-flash 0x900000 0x10000 /tmp/core.bin\n";
+        info += "Затем: xtensa-esp32s3-elf-addr2line -p -f -e .pio/build/esp32s3-hs35/firmware.elf <addr>\n";
+        server.send(200, "text/plain; charset=utf-8", info);
+    });
+
     server.begin();
     Serial.println("[web] сервер запущен на порту 80");
 }
