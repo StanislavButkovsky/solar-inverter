@@ -840,9 +840,21 @@ void webStart() {
     server.onNotFound([]() { server.send(404, "text/plain", "нет такой страницы"); });
 
     server.on("/api/crash", HTTP_GET, []() {
-        String info = "Загрузите core dump через: esptool.py read-flash 0x900000 0x10000 /tmp/core.bin\n";
-        info += "Затем: xtensa-esp32s3-elf-addr2line -p -f -e .pio/build/esp32s3-hs35/firmware.elf <addr>\n";
+        String info = "Crash log сохранён в LittleFS (/crash.log).\n";
+        info += "Читайте через GET /api/crash/log\n";
+        info += "Удалите через GET /api/crash/clear\n";
         server.send(200, "text/plain; charset=utf-8", info);
+    });
+
+    // Прочитать crash log
+    server.on("/api/crash/log", HTTP_GET, []() {
+        server.send(200, "text/plain; charset=utf-8", crashReadLog());
+    });
+
+    // Удалить crash log
+    server.on("/api/crash/clear", HTTP_GET, []() {
+        crashClearLog();
+        server.send(200, "application/json; charset=utf-8", "{\"ok\":true}");
     });
 
     server.begin();

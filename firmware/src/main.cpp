@@ -33,6 +33,7 @@
 #include "battsoc.h"
 #include "pace.h"
 #include "mqtt.h"
+#include "crash.h"
 #if defined(USB_PROBE)
 #include "usb_probe.h"
 #endif
@@ -61,6 +62,9 @@ void setup() {
     Serial.begin(115200);
     delay(300);
     bootStart();
+
+    // Перехват panic/exception для отладки без USB
+    crashInit();
 
     if (psramFound()) mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);   // до первого TLS
 
@@ -111,6 +115,7 @@ void setup() {
     battSocStart();
     paceStart();              // BMS батарей по RS485 (HS35), если подключена
     tgStart();
+    crashCheckAndSend();      // проверить и отправить crash log из прошлого краша
     smsStart();               // модем SIM800L — SMS, если подключён (только S3)
     mqttStart();
 #if defined(USB_PROBE)
