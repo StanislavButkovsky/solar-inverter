@@ -7,40 +7,26 @@
 #include <freertos/task.h>
 #include <time.h>
 #include <string.h>
+#include <esp_err.h>
 
 static const char* CRASH_LOG = "/crash.log";
 
 // ------------------------------------------------------------------ panic handler
 
-// Структура с данными panic из ESP-IDF
+// Структура для panic info из ESP-IDF
 typedef struct {
     uint32_t payload[24];  // сохраняемые регистры и стек
 } esp_panic_info_t;
 
-// Буфер для panic info
 static esp_panic_info_t s_panicInfo;
 static bool s_panicSaved = false;
 
-// Структура для shutdown handler
-typedef struct {
-    uint32_t reason;
-    uint32_t task;
-    uint32_t pc;
-    uint32_t excvaddr;
-    uint32_t backtrace[12];
-} crash_info_t;
-
-static crash_info_t s_crashInfo;
-static bool s_crashSaved = false;
-
-static void shutdownHandler() {
-    // Сохранить crash info
-    s_crashInfo.reason = 0;
-    s_crashInfo.task = 0;
-    s_crashInfo.pc = 0;
-    s_crashInfo.excvaddr = 0;
-    memset(s_crashInfo.backtrace, 0, sizeof(s_crashInfo.backtrace));
-    s_crashSaved = true;
+static void panicHandler(const esp_panic_info_t* info) {
+    // Сохранить panic info
+    if (info) {
+        memcpy(&s_panicInfo, info, sizeof(s_panicInfo));
+        s_panicSaved = true;
+    }
 
     // Сохранить в LittleFS
     File f = LittleFS.open(CRASH_LOG, "w");
@@ -55,32 +41,35 @@ static void shutdownHandler() {
         snprintf(header, sizeof(header),
             "time=%ld\n"
             "reason=%d\n"
-            "task=%lu\n"
+            "task=%s\n"
             "pc=0x%08lx\n"
             "excvaddr=0x%08lx\n"
             "backtrace=",
             (long)now,
-            (int)s_crashInfo.reason,
-            (unsigned long)s_crashInfo.task,
-            (unsigned long)s_crashInfo.pc,
-            (unsigned long)s_crashInfo.excvaddr
+            (int)info->payload[0],      // reason
+            (const char*)info->payload[1],  // task name
+            (unsigned long)info->payload[2],  // pc
+            (unsigned long)info->payload[3]   // excvaddr
         );
         f.print(header);
 
         // Сохранить стек (backtrace)
-        for (int i = 0; i < 12; i++) {
+        for (int i = 4; i < 24 && i < 16; i++) {
             f.print("0x");
-            f.print((unsigned long)s_crashInfo.backtrace[i], HEX);
+            f.print((unsigned long)info->payload[i], HEX);
             f.print(" ");
         }
         f.println();
         f.close();
     }
+
+    // Не вызывать default handler — система перезагрузится сама
+    // (ESP-IDF делает esp_restart после panic handler)
 }
 
 void crashInit() {
-    // Зарегистрировать shutdown handler для перехвата crash
-    esp_register_shutdown_handler(shutdownHandler);
+    // Зарегистрировать panic handler
+    esp_register_panic_handler(panicHandler);
 }
 
 // ------------------------------------------------------------------ check & send
