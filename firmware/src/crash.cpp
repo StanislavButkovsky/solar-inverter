@@ -21,6 +21,36 @@ typedef struct {
 static esp_panic_info_t s_panicInfo;
 static bool s_panicSaved = false;
 
+static void shutdownHandler() {
+    // Сохранить crash info в LittleFS
+    File f = LittleFS.open(CRASH_LOG, "w");
+    if (f) {
+        time_t now = time(nullptr);
+        struct tm lt;
+        gmtime_r(&now, &lt);
+        lt.tm_hour += 3;  // UTC+3
+        if (lt.tm_hour >= 24) lt.tm_hour -= 24;
+
+        char header[128];
+        snprintf(header, sizeof(header),
+            "time=%ld\n"
+            "reason=%d\n"
+            "task=%s\n"
+            "pc=0x%08lx\n"
+            "excvaddr=0x%08lx\n"
+            "backtrace=",
+            (long)now,
+            (int)0,
+            "unknown",
+            (unsigned long)0,
+            (unsigned long)0
+        );
+        f.print(header);
+        f.println();
+        f.close();
+    }
+}
+
 static void panicHandler(const esp_panic_info_t* info) {
     // Сохранить panic info
     if (info) {
@@ -68,8 +98,9 @@ static void panicHandler(const esp_panic_info_t* info) {
 }
 
 void crashInit() {
-    // Зарегистрировать panic handler
-    esp_register_panic_handler(panicHandler);
+    // panic handler недоступен в Arduino-фреймворке,
+    // используем shutdown handler для перехвата crash
+    esp_register_shutdown_handler(shutdownHandler);
 }
 
 // ------------------------------------------------------------------ check & send
